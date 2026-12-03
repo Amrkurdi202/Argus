@@ -35,6 +35,16 @@ Grab the latest build from the **[Releases page](https://github.com/Amrkurdi202/
 
 ---
 
+## Screenshots
+
+| Overview & Bottleneck Detection | CPU, Threading & `1.0 ms` Timer Offenders |
+| :---: | :---: |
+| [![Overview](docs/screenshots/overview.png)](docs/screenshots/overview.png) | [![CPU & Threading](docs/screenshots/cpu-threading.png)](docs/screenshots/cpu-threading.png) |
+| **Startup, Services & Tasks (Safety Ratings + Multi-Level Sort)** | **Hardware Health, SMART & Integrity Tests** |
+| [![Startup, Services & Tasks](docs/screenshots/startup-services.png)](docs/screenshots/startup-services.png) | [![Hardware Health & Audit](docs/screenshots/hardware-health.png)](docs/screenshots/hardware-health.png) |
+
+---
+
 ## Why Argus?
 
 Task Manager shows *what* is using CPU or RAM, but rarely explains **why** your PC feels sluggish—or how to fix it safely without breaking Windows. **Argus** pairs native NT/ETW/DXGI/NVML/SMART diagnostics with plain-English explanations and reversible 1-click fixes.
