@@ -1,0 +1,97 @@
+<p align="center">
+  <img src="src/SysPulse.App/Assets/ArgusLogo.png" alt="Argus Logo" width="128" />
+</p>
+
+<h1 align="center">Argus</h1>
+
+<p align="center">
+  <strong>All-Seeing x86-64 Windows System Diagnostics &amp; Interactive Remediation</strong><br/>
+  Native C++20 &bull; WinUI 3 (Windows App SDK) &bull; Zero Kernel Drivers &bull; Reversible Fixes
+</p>
+
+---
+
+## Why Argus?
+
+Windows Task Manager tells you *what* is using CPU or RAM, but rarely explains **why** your PC feels sluggish—or how to fix it safely without breaking Windows. **Argus** combines low-overhead native NT/ETW/DXGI/NVML/SMART telemetry with plain-English explanations and reversible 1-click remediations.
+
+### Key Capabilities
+
+- **CPU & Threading Diagnostics**
+  - Per-core utilization & DPC latency bars, P-core / E-core hybrid topology detection, and **High-Frequency Timer (`1.0 ms` / `0.5 ms`) offender attribution** via `Microsoft-Windows-Kernel-Power` ETW.
+  - **Frozen App, Deadlock & Stall Detector** using Wait Chain Traversal (WCT) and thread wait-reason analysis, with 1-click **Kill Blocker Process Only**.
+- **RAM & Memory Diagnostics**
+  - Working set, private bytes, commit charge, standby list, and slope-based **memory leak detection**.
+  - Plain-English clarity for **Windows Memory Compression (`MemCompression`)** with safe toggle + Working Set Trim, EcoQoS, and Standby List purge.
+- **Storage, Disk I/O & Cleanup**
+  - Live per-process throughput, IOPS, and % of drive bus ceiling (NVMe / SATA SSD / HDD).
+  - NVMe & SATA SMART health (temperature, wear, reallocated/pending sectors, UDMA CRC cable errors) plus 1-click temp/cache cleanup.
+- **GPU, VRAM & Display**
+  - DXGI per-adapter VRAM, NVIDIA NVML live thermals/fan/power/clocks, per-process VRAM & GPU %, and **1-click Display Refresh Rate fix** (detects 60 Hz on 144 Hz+ panels).
+- **Network & Temporary WFP Firewall**
+  - Active NIC link speed (flags degraded 100 Mbps links), TCP/UDP sockets, DNS flush, and **temporary per-app internet blocking** via Windows Filtering Platform (auto-clears on exit).
+- **ETW Security & Antivirus File-Storm Attribution**
+  - Real-time kernel ETW DPC/ISR/FileIO tracing, detects Defender & third-party AV/EDR engines, and pinpoints **which app triggered a high-churn AV file-open storm**—with 1-click throttle or safe folder exclusion.
+- **Startup Apps, Background Services & Scheduled Tasks**
+  - Pulls official Windows Service Descriptions, Task Scheduler metadata, and EXE `FileVersionInfo` (`Publisher` + `FileDescription`).
+  - Automatic plain-English **Safety Ratings (`Safe` / `Caution` / `Keep`)**, rich hover explanations, visual dimming for disabled/stopped items, and **multi-level sorting** across all columns (`Left-click` 3-state cycle, `Right-click` to remove).
+- **Hardware Health & Integrity**
+  - Audits RAM XMP/EXPO speed, PCIe link width/gen degradation, CPU Turbo Boost / Max State caps, HVCI on pre-MBEC CPUs, NTFS 8.3 legacy short names, stale mapped drives, and failing PnP devices.
+  - Built-in non-destructive **RAM, VRAM, and CPU Core Integrity spot-checks**.
+- **Spike Recorder & Persistent Undo Journal**
+  - Rolling 15-minute timeline with Peak CPU / Disk / DPC jump buttons, Desktop diagnostic report export, and an **Audit & Undo Log** so changes can be reversed safely.
+
+---
+
+## Requirements
+
+- **OS:** Windows 10 (19041+) or Windows 11 (**x86-64**)
+- **CPU:** Any x86-64 CPU with SSE2 (AVX2 SIMD acceleration is runtime-dispatched automatically when supported)
+- **Privileges:** Runs without elevation for standard monitoring; **Run as Administrator** enables real-time Kernel ETW tracing, timer offender attribution, SMART/SMBIOS hardware audit, and service/WFP remediation.
+
+---
+
+## Building from Source
+
+### Prerequisites
+- Visual Studio 2022 or 2026 with **Desktop development with C++** (`v143` / `v145`) and **Windows 11 SDK (`10.0.26100.0`)**
+- PowerShell 5.1+
+
+### One-Command Build, Test & Package
+```powershell
+powershell -ExecutionPolicy Bypass -File .\package_release.ps1
+```
+
+This runs the full 4-step pipeline:
+1. Builds `SysPulse.sln` (`Release | x64`)
+2. Runs `SysPulse.Tests.exe` (CPU topology, AVX2 SIMD, SPSC ring buffer, live telemetry & RAM integrity spot-check)
+3. Produces a clean portable archive: `build\Argus-x64-Portable.zip`
+4. Compiles the native single-file UAC installer: `build\ArgusSetup.exe` (supports `/S` for silent installation and registers a clean uninstaller in Add/Remove Programs)
+
+---
+
+## Project Structure
+
+```text
+├── SysPulse.sln                 # Visual Studio solution (Release | x64)
+├── package_release.ps1          # Automated build, test, portable ZIP & installer pipeline
+├── src/
+│   ├── SysPulse.Core/           # Static C++20 telemetry, ETW, SMART, WFP & remediation library
+│   ├── SysPulse.App/            # Unpackaged self-contained WinUI 3 desktop application (Argus.exe)
+│   ├── SysPulse.Tests/          # CLI verification & hardware integrity test suite
+│   └── Argus.Installer/         # Native C++20 single-file UAC installer (ArgusSetup.exe)
+```
+
+---
+
+## Safety Philosophy
+
+- Critical Windows kernel & session processes (`System`, `csrss.exe`, `lsass.exe`, `smss.exe`, `dwm.exe`, etc.) are protected and cannot be killed or suspended.
+- Defender folder exclusions explicitly block dangerous paths (`C:\`, `C:\Windows`, `Downloads`).
+- Startup disabling, service startup changes, scheduled task toggles, and Defender exclusions are reversible from the **Audit & Undo Log**.
+
+---
+
+## License
+
+Released under the [MIT License](LICENSE).

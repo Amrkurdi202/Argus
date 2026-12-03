@@ -1,0 +1,44 @@
+# Visual Studio & Build Artifacts
+.vs/
+build/
+packages/
+obj/
+x64/
+x86/
+Debug/
+Release/
+Generated Files/
+
+# Compiled binaries & symbols
+*.exe
+*.dll
+*.lib
+*.exp
+*.pdb
+*.obj
+*.ilk
+*.idb
+*.ipdb
+*.iobj
+*.tlog
+*.log
+*.zip
+*.winmd
+*.pri
+*.xbf
+
+# User-specific Visual Studio files
+*.user
+*.suo
+*.sln.docstates
+*.VC.db
+*.VC.opendb
+*.opensdf
+*.sdf
+*.aps
+*.ncb
+
+# OS / Editor clutter
+Thumbs.db
+Desktop.ini
+.DS_Store

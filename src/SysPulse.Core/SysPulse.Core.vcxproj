@@ -1,0 +1,104 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Debug|x64">
+      <Configuration>Debug</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|x64">
+      <Configuration>Release</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <VCProjectVersion>18.0</VCProjectVersion>
+    <ProjectGuid>{A1B2C3D4-1111-4A11-9B11-000000000001}</ProjectGuid>
+    <RootNamespace>SysPulseCore</RootNamespace>
+    <WindowsTargetPlatformVersion>10.0.26100.0</WindowsTargetPlatformVersion>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" Label="Configuration">
+    <ConfigurationType>StaticLibrary</ConfigurationType>
+    <UseDebugLibraries>true</UseDebugLibraries>
+    <PlatformToolset>v145</PlatformToolset>
+    <CharacterSet>Unicode</CharacterSet>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'" Label="Configuration">
+    <ConfigurationType>StaticLibrary</ConfigurationType>
+    <UseDebugLibraries>false</UseDebugLibraries>
+    <PlatformToolset>v145</PlatformToolset>
+    <WholeProgramOptimization>true</WholeProgramOptimization>
+    <CharacterSet>Unicode</CharacterSet>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <PropertyGroup>
+    <OutDir>$(SolutionDir)build\$(Platform)\$(Configuration)\</OutDir>
+    <IntDir>$(SolutionDir)build\obj\$(ProjectName)\$(Platform)\$(Configuration)\</IntDir>
+  </PropertyGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
+    <ClCompile>
+      <WarningLevel>Level4</WarningLevel>
+      <SDLCheck>true</SDLCheck>
+      <ConformanceMode>true</ConformanceMode>
+      <LanguageStandard>stdcpp20</LanguageStandard>
+      <AdditionalIncludeDirectories>$(ProjectDir)include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>_DEBUG;_LIB;UNICODE;_UNICODE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <MultiProcessorCompilation>true</MultiProcessorCompilation>
+      <AdditionalOptions>%(AdditionalOptions) /utf-8</AdditionalOptions>
+    </ClCompile>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
+    <ClCompile>
+      <WarningLevel>Level4</WarningLevel>
+      <FunctionLevelLinking>true</FunctionLevelLinking>
+      <IntrinsicFunctions>true</IntrinsicFunctions>
+      <SDLCheck>true</SDLCheck>
+      <ConformanceMode>true</ConformanceMode>
+      <LanguageStandard>stdcpp20</LanguageStandard>
+      <AdditionalIncludeDirectories>$(ProjectDir)include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>NDEBUG;_LIB;UNICODE;_UNICODE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <MultiProcessorCompilation>true</MultiProcessorCompilation>
+      <AdditionalOptions>%(AdditionalOptions) /utf-8</AdditionalOptions>
+    </ClCompile>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <ClInclude Include="include\syspulse\types.hpp" />
+    <ClInclude Include="include\syspulse\cpu_topology.hpp" />
+    <ClInclude Include="include\syspulse\nt_collector.hpp" />
+    <ClInclude Include="include\syspulse\remediation.hpp" />
+    <ClInclude Include="include\syspulse\ipc_ringbuffer.hpp" />
+    <ClInclude Include="include\syspulse\storage_collector.hpp" />
+    <ClInclude Include="include\syspulse\gpu_collector.hpp" />
+    <ClInclude Include="include\syspulse\network_collector.hpp" />
+    <ClInclude Include="include\syspulse\etw_events_collector.hpp" />
+    <ClInclude Include="include\syspulse\wfp_blocker.hpp" />
+    <ClInclude Include="include\syspulse\startup_power_collector.hpp" />
+    <ClInclude Include="include\syspulse\sensors_collector.hpp" />
+    <ClInclude Include="include\syspulse\spike_recorder.hpp" />
+    <ClInclude Include="include\syspulse\thread_stall_detector.hpp" />
+    <ClInclude Include="include\syspulse\hardware_audit_collector.hpp" />
+    <ClInclude Include="include\syspulse\hardware_integrity.hpp" />
+    <ClInclude Include="include\syspulse\timer_resolution_collector.hpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="src\cpu_topology.cpp" />
+    <ClCompile Include="src\nt_collector.cpp" />
+    <ClCompile Include="src\remediation.cpp" />
+    <ClCompile Include="src\storage_collector.cpp" />
+    <ClCompile Include="src\gpu_collector.cpp" />
+    <ClCompile Include="src\network_collector.cpp" />
+    <ClCompile Include="src\etw_events_collector.cpp" />
+    <ClCompile Include="src\wfp_blocker.cpp" />
+    <ClCompile Include="src\startup_power_collector.cpp" />
+    <ClCompile Include="src\sensors_collector.cpp" />
+    <ClCompile Include="src\spike_recorder.cpp" />
+    <ClCompile Include="src\thread_stall_detector.cpp" />
+    <ClCompile Include="src\hardware_audit_collector.cpp" />
+    <ClCompile Include="src\hardware_integrity.cpp" />
+    <ClCompile Include="src\timer_resolution_collector.cpp" />
+    <ClCompile Include="src\simd_avx2.cpp">
+      <EnableEnhancedInstructionSet>AdvancedVectorExtensions2</EnableEnhancedInstructionSet>
+    </ClCompile>
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+</Project>
