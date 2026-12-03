@@ -42,4 +42,17 @@ $setupPath = "$root\build\ArgusSetup.exe"
 $setupPdb = "$root\build\ArgusSetup.pdb"
 if (Test-Path $setupPdb) { Remove-Item $setupPdb -Force }
 $setupMB = [math]::Round((Get-Item $setupPath).Length / 1MB, 2)
-Write-Host "Done! Single-file installer created: $setupPath ($setupMB MB)" -ForegroundColor Green
+
+# Generate SHA256SUMS.txt for GitHub Releases verification
+$sumsPath = "$root\build\SHA256SUMS.txt"
+$hSetup = (Get-FileHash -Path $setupPath -Algorithm SHA256).Hash.ToLower()
+$hZip   = (Get-FileHash -Path $zipPath   -Algorithm SHA256).Hash.ToLower()
+@(
+    "$hSetup  ArgusSetup.exe"
+    "$hZip  Argus-x64-Portable.zip"
+) | Set-Content -Path $sumsPath -Encoding ASCII
+
+Write-Host "Done! Release artifacts ready:" -ForegroundColor Green
+Write-Host "  Installer : $setupPath ($setupMB MB)" -ForegroundColor Green
+Write-Host "  Portable  : $zipPath ($zipMB MB)" -ForegroundColor Green
+Write-Host "  Checksums : $sumsPath" -ForegroundColor Green

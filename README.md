@@ -1,12 +1,5 @@
 <p align="center">
-  <img src="src/SysPulse.App/Assets/ArgusLogo.png" alt="Argus Logo" width="128" />
-</p>
-
-<h1 align="center">Argus</h1>
-
-<p align="center">
-  <strong>Your Eyes inside Windows</strong><br/>
-  Native C++20 &bull; WinUI 3 (Windows App SDK) &bull; Zero Kernel Drivers &bull; Reversible Fixes
+  <img src="docs/social-preview.png" alt="Argus — Your Eyes inside Windows" width="100%" />
 </p>
 
 <p align="center">
@@ -16,10 +9,17 @@
   <a href="https://github.com/Amrkurdi202/Argus/releases">
     <img src="https://img.shields.io/github/downloads/Amrkurdi202/Argus/total?style=flat-square&label=Downloads" alt="Downloads" />
   </a>
+  <a href="https://github.com/Amrkurdi202/Argus/actions/workflows/build.yml">
+    <img src="https://img.shields.io/github/actions/workflow/status/Amrkurdi202/Argus/build.yml?style=flat-square&label=CI%20Build" alt="CI Build" />
+  </a>
   <img src="https://img.shields.io/badge/Platform-Windows%2010%2F11%20x64-0078D4?style=flat-square&logo=windows" alt="Windows 10/11 x64" />
   <a href="LICENSE">
     <img src="https://img.shields.io/github/license/Amrkurdi202/Argus?style=flat-square" alt="License" />
   </a>
+</p>
+
+<p align="center">
+  <strong>Native C++20 &bull; WinUI 3 (Windows App SDK) &bull; Zero Kernel Drivers &bull; Zero Telemetry &bull; Reversible Fixes</strong>
 </p>
 
 ---
@@ -28,7 +28,7 @@
 
 Grab the latest build from the **[Releases page](https://github.com/Amrkurdi202/Argus/releases/latest)**:
 
-- **`ArgusSetup.exe`** — Single-file Windows installer (Start Menu & Desktop shortcuts, clean Add/Remove Programs uninstaller, supports `/S` silent install).
+- **`ArgusSetup.exe`** — Single-file native Windows installer (Start Menu & Desktop shortcuts, clean Add/Remove Programs uninstaller, supports `/S` silent install).
 - **`Argus-x64-Portable.zip`** — Zero-install portable archive; extract and run `Argus.exe`.
 
 > **Tip:** Right-click and choose **Run as Administrator** to unlock real-time Kernel ETW tracing, `1.0 ms` timer offender attribution, SMART/SMBIOS hardware audits, and service/WFP remediations.
@@ -37,9 +37,23 @@ Grab the latest build from the **[Releases page](https://github.com/Amrkurdi202/
 
 ## Why Argus?
 
-Windows Task Manager tells you *what* is using CPU or RAM, but rarely explains **why** your PC feels sluggish—or how to fix it safely without breaking Windows. **Argus** combines low-overhead native NT/ETW/DXGI/NVML/SMART telemetry with plain-English explanations and reversible 1-click remediations.
+Task Manager shows *what* is using CPU or RAM, but rarely explains **why** your PC feels sluggish—or how to fix it safely without breaking Windows. **Argus** pairs native NT/ETW/DXGI/NVML/SMART diagnostics with plain-English explanations and reversible 1-click fixes.
 
-### Key Capabilities
+| Capability | Windows Task Manager | Process Explorer | **Argus** |
+| :--- | :---: | :---: | :---: |
+| Pinpoints exact app forcing `1.0 ms` / `0.5 ms` CPU timer tick (Kernel-Power ETW) | — | — | **Yes** |
+| Identifies **which app triggered** an Antivirus file-open storm | — | — | **Yes** |
+| Detects frozen UI windows & cross-process deadlocks (WCT) + **Kill Blocker Only** | — | Manual | **Yes** |
+| Plain-English safety ratings (`Safe` / `Caution` / `Keep`) for Services, Startup & Tasks | — | — | **Yes** |
+| Hardware trap audit (XMP off, degraded PCIe lanes, 60 Hz on 144 Hz panel, SATA SMART) | — | — | **Yes** |
+| Built-in non-destructive RAM, VRAM & CPU Core Integrity spot-checks | — | — | **Yes** |
+| Temporary per-app internet block (WFP, auto-clears on exit) | — | — | **Yes** |
+| Persistent **Audit & Undo Log** for reversible fixes | — | — | **Yes** |
+| Native C++20 + WinUI 3, **zero kernel drivers** | Yes | Kernel driver | **Yes** |
+
+---
+
+## Key Capabilities
 
 - **CPU & Threading Diagnostics**
   - Per-core utilization & DPC latency bars, P-core / E-core hybrid topology detection, and **High-Frequency Timer (`1.0 ms` / `0.5 ms`) offender attribution** via `Microsoft-Windows-Kernel-Power` ETW.
@@ -63,23 +77,24 @@ Windows Task Manager tells you *what* is using CPU or RAM, but rarely explains *
   - Audits RAM XMP/EXPO speed, PCIe link width/gen degradation, CPU Turbo Boost / Max State caps, HVCI on pre-MBEC CPUs, NTFS 8.3 legacy short names, stale mapped drives, and failing PnP devices.
   - Built-in non-destructive **RAM, VRAM, and CPU Core Integrity spot-checks**.
 - **Spike Recorder & Persistent Undo Journal**
-  - Rolling 15-minute timeline with Peak CPU / Disk / DPC jump buttons, Desktop diagnostic report export, and an **Audit & Undo Log** so changes can be reversed safely.
+  - Rolling 15-minute timeline with Peak CPU / Disk / DPC jump buttons, Desktop diagnostic report export (`Argus_Diagnostic_Report.txt`), and an **Audit & Undo Log** so changes can be reversed safely.
 
 ---
 
-## Requirements
+## Security, Privacy & Safety
 
-- **OS:** Windows 10 (19041+) or Windows 11 (**x86-64**)
-- **CPU:** Any x86-64 CPU with SSE2 (AVX2 SIMD acceleration is runtime-dispatched automatically when supported)
-- **Privileges:** Runs without elevation for standard monitoring; **Run as Administrator** enables real-time Kernel ETW tracing, timer offender attribution, SMART/SMBIOS hardware audit, and service/WFP remediation.
+- **Zero Kernel Drivers:** Uses documented user-mode Windows APIs (`ntdll`, ETW, DXGI, NVML, WCT, WFP, SCM, Task Scheduler) — never installs a kernel `.sys` driver.
+- **Zero Telemetry & Zero Network Calls:** Argus never phones home, collects analytics, or checks remote servers.
+- **Protected System Guardrails:** Critical Windows kernel/session processes (`System`, `csrss.exe`, `lsass.exe`, `smss.exe`, `dwm.exe`, etc.) are protected from kill/suspend, and Defender exclusions block dangerous paths (`C:\`, `C:\Windows`, `Downloads`).
+- **Verify Releases:** Every release built via `package_release.ps1` outputs `SHA256SUMS.txt` so you can verify downloads with `Get-FileHash ArgusSetup.exe -Algorithm SHA256`.
 
 ---
 
 ## Building from Source
 
 ### Prerequisites
-- Visual Studio 2022 or 2026 with **Desktop development with C++** (`v143` / `v145`) and **Windows 11 SDK (`10.0.26100.0`)**
-- PowerShell 5.1+
+- Visual Studio 2022 or 2026 with **Desktop development with C++** (`v143` / `v145`) and **Windows 11 SDK**
+- Windows 10 (19041+) or Windows 11 (**x86-64**)
 
 ### One-Command Build, Test & Package
 ```powershell
@@ -90,7 +105,7 @@ This runs the full 4-step pipeline:
 1. Builds `SysPulse.sln` (`Release | x64`)
 2. Runs `SysPulse.Tests.exe` (CPU topology, AVX2 SIMD, SPSC ring buffer, live telemetry & RAM integrity spot-check)
 3. Produces a clean portable archive: `build\Argus-x64-Portable.zip`
-4. Compiles the native single-file UAC installer: `build\ArgusSetup.exe` (supports `/S` for silent installation and registers a clean uninstaller in Add/Remove Programs)
+4. Compiles the native single-file UAC installer: `build\ArgusSetup.exe` + `build\SHA256SUMS.txt`
 
 ---
 
@@ -98,21 +113,15 @@ This runs the full 4-step pipeline:
 
 ```text
 ├── SysPulse.sln                 # Visual Studio solution (Release | x64)
-├── package_release.ps1          # Automated build, test, portable ZIP & installer pipeline
+├── package_release.ps1          # Automated build, test, portable ZIP, installer & SHA-256 pipeline
+├── docs/social-preview.png      # 1280×640 GitHub Social Preview banner
+├── .github/workflows/build.yml  # GitHub Actions CI build & test workflow
 ├── src/
 │   ├── SysPulse.Core/           # Static C++20 telemetry, ETW, SMART, WFP & remediation library
 │   ├── SysPulse.App/            # Unpackaged self-contained WinUI 3 desktop application (Argus.exe)
 │   ├── SysPulse.Tests/          # CLI verification & hardware integrity test suite
 │   └── Argus.Installer/         # Native C++20 single-file UAC installer (ArgusSetup.exe)
 ```
-
----
-
-## Safety Philosophy
-
-- Critical Windows kernel & session processes (`System`, `csrss.exe`, `lsass.exe`, `smss.exe`, `dwm.exe`, etc.) are protected and cannot be killed or suspended.
-- Defender folder exclusions explicitly block dangerous paths (`C:\`, `C:\Windows`, `Downloads`).
-- Startup disabling, service startup changes, scheduled task toggles, and Defender exclusions are reversible from the **Audit & Undo Log**.
 
 ---
 

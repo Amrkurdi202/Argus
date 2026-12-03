@@ -1,0 +1,39 @@
+name: Build & Test (x64)
+
+on:
+  push:
+    branches: [ master, main ]
+  pull_request:
+    branches: [ master, main ]
+  workflow_dispatch:
+
+jobs:
+  build-core-and-tests:
+    name: Build & Verify Core (Release | x64)
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup MSBuild
+        uses: microsoft/setup-msbuild@v2
+
+      - name: Detect installed Windows SDK & Platform Toolset
+        id: env
+        shell: pwsh
+        run: |
+          $sdkDir = "${env:ProgramFiles(x86)}\Windows Kits\10\Include"
+          $sdk = Get-ChildItem $sdkDir -Directory | Sort-Object Name -Descending | Select-Object -First 1 -ExpandProperty Name
+          Write-Host "Using Windows SDK: $sdk"
+          "sdk=$sdk" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+
+      - name: Build SysPulse.Core & SysPulse.Tests (Release | x64)
+        shell: pwsh
+        run: |
+          msbuild src\SysPulse.Tests\SysPulse.Tests.vcxproj /p:Configuration=Release /p:Platform=x64 /p:PlatformToolset=v143 /p:WindowsTargetPlatformVersion=${{ steps.env.outputs.sdk }} /m /v:minimal
+
+      - name: Run Core Verification Suite
+        shell: pwsh
+        run: |
+          .\build\x64\Release\SysPulse.Tests.exe
