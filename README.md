@@ -22,14 +22,28 @@
   <strong>Native C++20 &bull; WinUI 3 (Windows App SDK) &bull; Zero Kernel Drivers &bull; Zero Telemetry &bull; Reversible Fixes</strong>
 </p>
 
+<br/>
+
+<p align="center">
+  <a href="https://github.com/Amrkurdi202/Argus/releases/latest/download/ArgusSetup.exe">
+    <img src="https://img.shields.io/badge/⬇%20Download%20Argus%20for%20Windows-Free%20Installer%20(ArgusSetup.exe)-2EA44F?style=for-the-badge" alt="Download Argus for Windows" height="44" />
+  </a>
+</p>
+
+<p align="center">
+  <sub>
+    <strong>Windows 10 &amp; 11 (64-bit)</strong> &bull; Just download and double-click to install &bull;
+    <a href="https://github.com/Amrkurdi202/Argus/releases/latest/download/Argus-x64-Portable.zip">Portable ZIP (No Install)</a> &bull;
+    <a href="https://github.com/Amrkurdi202/Argus/releases/latest">All Release Files</a>
+  </sub>
+</p>
+
 ---
 
 ## Download
 
-Grab the latest build from the **[Releases page](https://github.com/Amrkurdi202/Argus/releases/latest)**:
-
-- **`ArgusSetup.exe`** — Single-file native Windows installer (Start Menu & Desktop shortcuts, clean Add/Remove Programs uninstaller, supports `/S` silent install).
-- **`Argus-x64-Portable.zip`** — Zero-install portable archive; extract and run `Argus.exe`.
+- **[Download Installer (`ArgusSetup.exe`)](https://github.com/Amrkurdi202/Argus/releases/latest/download/ArgusSetup.exe)** — Easiest option: creates Start Menu & Desktop shortcuts and registers a clean uninstaller in Windows Installed Apps (supports `/S` silent install).
+- **[Download Portable ZIP (`Argus-x64-Portable.zip`)](https://github.com/Amrkurdi202/Argus/releases/latest/download/Argus-x64-Portable.zip)** — Zero-install archive; unzip and run `Argus.exe`.
 
 > **Tip:** Right-click and choose **Run as Administrator** to unlock real-time Kernel ETW tracing, `1.0 ms` timer offender attribution, SMART/SMBIOS hardware audits, and service/WFP remediations.
 
