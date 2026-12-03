@@ -5,9 +5,33 @@
 <h1 align="center">Argus</h1>
 
 <p align="center">
-  <strong>All-Seeing x86-64 Windows System Diagnostics &amp; Interactive Remediation</strong><br/>
+  <strong>Your Eyes inside Windows</strong><br/>
   Native C++20 &bull; WinUI 3 (Windows App SDK) &bull; Zero Kernel Drivers &bull; Reversible Fixes
 </p>
+
+<p align="center">
+  <a href="https://github.com/Amrkurdi202/Argus/releases/latest">
+    <img src="https://img.shields.io/github/v/release/Amrkurdi202/Argus?style=flat-square&logo=github&label=Release" alt="Latest Release" />
+  </a>
+  <a href="https://github.com/Amrkurdi202/Argus/releases">
+    <img src="https://img.shields.io/github/downloads/Amrkurdi202/Argus/total?style=flat-square&label=Downloads" alt="Downloads" />
+  </a>
+  <img src="https://img.shields.io/badge/Platform-Windows%2010%2F11%20x64-0078D4?style=flat-square&logo=windows" alt="Windows 10/11 x64" />
+  <a href="LICENSE">
+    <img src="https://img.shields.io/github/license/Amrkurdi202/Argus?style=flat-square" alt="License" />
+  </a>
+</p>
+
+---
+
+## Download
+
+Grab the latest build from the **[Releases page](https://github.com/Amrkurdi202/Argus/releases/latest)**:
+
+- **`ArgusSetup.exe`** — Single-file Windows installer (Start Menu & Desktop shortcuts, clean Add/Remove Programs uninstaller, supports `/S` silent install).
+- **`Argus-x64-Portable.zip`** — Zero-install portable archive; extract and run `Argus.exe`.
+
+> **Tip:** Right-click and choose **Run as Administrator** to unlock real-time Kernel ETW tracing, `1.0 ms` timer offender attribution, SMART/SMBIOS hardware audits, and service/WFP remediations.
 
 ---
 
@@ -92,6 +116,12 @@ This runs the full 4-step pipeline:
 
 ---
 
+## Acknowledgments
+
+Built with the assistance of **Antigravity** (Google DeepMind).
+
+---
+
 ## License
 
-Released under the [MIT License](LICENSE).
+Released into the public domain under [The Unlicense](LICENSE).
