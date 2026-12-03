@@ -31,7 +31,7 @@ jobs:
       - name: Build SysPulse.Core & SysPulse.Tests (Release | x64)
         shell: pwsh
         run: |
-          msbuild src\SysPulse.Tests\SysPulse.Tests.vcxproj /p:Configuration=Release /p:Platform=x64 /p:PlatformToolset=v143 /p:WindowsTargetPlatformVersion=${{ steps.env.outputs.sdk }} /m /v:minimal
+          msbuild src\SysPulse.Tests\SysPulse.Tests.vcxproj /p:Configuration=Release /p:Platform=x64 /p:PlatformToolset=v143 /p:WindowsTargetPlatformVersion=${{ steps.env.outputs.sdk }} "/p:SolutionDir=${{ github.workspace }}\" /m /v:minimal
 
       - name: Run Core Verification Suite
         shell: pwsh

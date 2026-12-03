@@ -14,7 +14,7 @@
   </a>
   <img src="https://img.shields.io/badge/Platform-Windows%2010%2F11%20x64-0078D4?style=flat-square&logo=windows" alt="Windows 10/11 x64" />
   <a href="LICENSE">
-    <img src="https://img.shields.io/github/license/Amrkurdi202/Argus?style=flat-square" alt="License" />
+    <img src="https://img.shields.io/badge/License-Unlicense-blue?style=flat-square" alt="The Unlicense" />
   </a>
 </p>
 
