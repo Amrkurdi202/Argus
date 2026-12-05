@@ -51,11 +51,11 @@
 
 ## Screenshots
 
-| Overview & Bottleneck Detection | CPU, Threading & `1.0 ms` Timer Offenders |
+| Overview & Bottleneck Detection | Auto Optimize (5-Level Autonomous + Customized) |
 | :---: | :---: |
-| [![Overview](docs/screenshots/overview.png)](docs/screenshots/overview.png) | [![CPU & Threading](docs/screenshots/cpu-threading.png)](docs/screenshots/cpu-threading.png) |
-| **Startup, Services & Tasks (Safety Ratings + Multi-Level Sort)** | **Hardware Health, SMART & Integrity Tests** |
-| [![Startup, Services & Tasks](docs/screenshots/startup-services.png)](docs/screenshots/startup-services.png) | [![Hardware Health & Audit](docs/screenshots/hardware-health.png)](docs/screenshots/hardware-health.png) |
+| [![Overview](docs/screenshots/overview.png)](docs/screenshots/overview.png) | [![Auto Optimize](docs/screenshots/auto-optimize.png)](docs/screenshots/auto-optimize.png) |
+| **RAM & Memory Diagnostics (Resizable Columns)** | **CPU, Threading & `1.0 ms` Timer Offenders** |
+| [![RAM & Memory](docs/screenshots/ram-memory.png)](docs/screenshots/ram-memory.png) | [![CPU & Threading](docs/screenshots/cpu-threading.png)](docs/screenshots/cpu-threading.png) |
 
 ---
 
@@ -79,6 +79,13 @@ Task Manager shows *what* is using CPU or RAM, but rarely explains **why** your 
 
 ## Key Capabilities
 
+- **Auto Optimize (Whole-PC Health Score & 2-Mode Optimizer)**
+  - Scans every Argus subsystem at once (temp junk, display Hz caps, CPU boost caps, NTFS 8.3, stale drives, safe startup/tasks/services, AV file-storms, bloatware, and privacy/AI settings) and computes a **0–100 PC Health & Speed Score**.
+  - **Autonomous Mode**: One-click 5-level intensity slider (**Very Soft → Soft → Balanced → Aggressive → Very Aggressive**) with live impact preview, **Customize This Plan** handoff, and automatic Restore Point + Undo Snapshot.
+  - **Protected Essential Apps Guardrail**: Never removes Edge, Chrome, Paint, Notepad, Microsoft Store, Terminal, Calculator, Photos, Camera, or Snipping Tool.
+- **Clear Bloatware (100% Native WinAPI — Zero PowerShell / Zero Scripts)**
+  - 3-step progressive Fluent wizard covering **97 native Windows tweaks** (privacy, ads, Copilot/Recall/AI, Start Menu, Taskbar, Explorer, Windows Update, Sandbox/WSL) and **162 bloatware/OEM apps** via WinRT `PackageManager`, `advapi32`, `ITaskService`, `SCM`, and `dismapi.dll`.
+  - Automatically saves exact pre-change registry snapshots (`snap_*.dat`) for 1-click exact rollback.
 - **CPU & Threading Diagnostics**
   - Per-core utilization & DPC latency bars, P-core / E-core hybrid topology detection, and **High-Frequency Timer (`1.0 ms` / `0.5 ms`) offender attribution** via `Microsoft-Windows-Kernel-Power` ETW.
   - **Frozen App, Deadlock & Stall Detector** using Wait Chain Traversal (WCT) and thread wait-reason analysis, with 1-click **Kill Blocker Process Only**.

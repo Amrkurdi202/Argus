@@ -1,5 +1,7 @@
 #include "pch.h"
 #include "MainWindow.xaml.h"
+#include "syspulse/cpu_topology.hpp"
+#include <winrt/Microsoft.UI.Input.h>
 #if __has_include("MainWindow.g.cpp")
 #include "MainWindow.g.cpp"
 #endif
@@ -132,6 +134,18 @@ namespace winrt::SysPulse::implementation
 
         if (auto appWindow = this->AppWindow()) {
             appWindow.Resize({ 1280, 840 });
+
+            // Native Fluent Windows 11 integrated Mica title bar (replaces legacy white Win32 bar)
+            this->ExtendsContentIntoTitleBar(true);
+            this->SetTitleBar(AppTitleBarDragRegion());
+            if (auto tb = appWindow.TitleBar()) {
+                tb.PreferredHeightOption(winrt::Microsoft::UI::Windowing::TitleBarHeightOption::Tall);
+                tb.ButtonBackgroundColor(winrt::Windows::UI::Color{ 0, 0, 0, 0 });
+                tb.ButtonInactiveBackgroundColor(winrt::Windows::UI::Color{ 0, 0, 0, 0 });
+                tb.ButtonHoverBackgroundColor(winrt::Windows::UI::Color{ 28, 255, 255, 255 });
+                tb.ButtonPressedBackgroundColor(winrt::Windows::UI::Color{ 48, 255, 255, 255 });
+            }
+
             wchar_t exeBuf[MAX_PATH] = {};
             if (GetModuleFileNameW(nullptr, exeBuf, MAX_PATH) > 0) {
                 std::wstring exeDir(exeBuf);
@@ -147,8 +161,10 @@ namespace winrt::SysPulse::implementation
             }
         }
 
-        m_collector = std::make_unique<NtTelemetryCollector>();
-        m_remediation = std::make_unique<RemediationEngine>(m_collector->Topology());
+        // Instant startup: only lightweight local UI setup before Activate().
+        // Heavy PDH/NVML/ETW/SMBIOS collector initialization runs on a background thread.
+        const auto quickTopo = QueryCpuTopology();
+        m_remediation = std::make_unique<RemediationEngine>(quickTopo);
 
         if (RemediationEngine::IsRunningAsAdmin()) {
             PrivilegeText().Text(L"Administrator (Full Telemetry)");
@@ -157,47 +173,199 @@ namespace winrt::SysPulse::implementation
         }
 
         // Adapt CPU controls gracefully for non-hybrid x86-64 CPUs (no E-Cores)
-        const auto& topo = m_collector->Topology();
-        if (!topo.isHybrid || topo.eCoreCpuSetIds.empty()) {
+        if (!quickTopo.isHybrid || quickTopo.eCoreCpuSetIds.empty()) {
             PinECoresButton().IsEnabled(false);
             ToolTipService::SetToolTip(
                 PinECoresButton(),
                 box_value(std::format(
                     L"Not applicable on this CPU ({}).\n\nAll {} physical cores on this processor are equal Performance Cores (no separate Efficiency Cores).",
-                    ToWide(topo.brand), topo.physicalCores)));
+                    ToWide(quickTopo.brand), quickTopo.physicalCores)));
         }
 
-        // RAM-aware tooltip for Memory Compression toggle
-        const uint64_t totalRamGiB = m_collector->RamHardware().totalPhysicalBytes / (1024ULL * 1024 * 1024);
-        if (totalRamGiB < 30) {
-            ToolTipService::SetToolTip(
-                DisableMemCompButton(),
-                box_value(std::format(
-                    L"NOT RECOMMENDED on this PC ({} GiB RAM).\n\nWhat is Memory Compression? A built-in Windows feature that shrinks idle RAM instead of writing to your slower SSD/HDD. Disabling it under 32 GB RAM usually causes more stuttering.",
-                    totalRamGiB)));
-        } else {
-            ToolTipService::SetToolTip(
-                DisableMemCompButton(),
-                box_value(std::format(
-                    L"Optional on this workstation ({} GiB RAM).\n\nWhat is Memory Compression? Windows shrinks idle RAM in the background. On 32+ GB PCs with plenty of free RAM, disabling it (requires Admin + reboot, reversible in Audit Log) avoids minor compression CPU overhead.",
-                    totalRamGiB)));
-        }
+        InitOverviewPool();
+        InitSectionSplitters();
 
-        // Pre-allocate all reusable UI rows once (eliminates XAML object/visual-tree leak)
-        InitPools();
-
-        // Initial baseline capture + live 1.5s refresh timer
-        m_lastSnapshot = m_collector->CaptureSnapshot();
-        RefreshTelemetry();
+        CollectorLatencyText().Text(L"Collector: Loading sensors & telemetry...");
+        OverviewCpuBrand().Text(ToWide(quickTopo.brand));
+        OverviewRamHw().Text(L"Loading hardware & live telemetry...");
 
         m_timer = DispatcherTimer();
         m_timer.Interval(std::chrono::milliseconds(1500));
         m_timer.Tick([this](auto&&, auto&&) {
-            if (!m_paused) {
+            if (!m_paused && m_collector) {
                 RefreshTelemetry();
             }
         });
-        m_timer.Start();
+
+        // Initialize NtTelemetryCollector (PDH/NVML/ETW/SMBIOS) + first snapshot completely off the UI thread
+        auto dq = DispatcherQueue();
+        auto weak = get_weak();
+        std::thread([dq, weak]() {
+            auto collector = std::make_shared<NtTelemetryCollector>();
+            auto firstSnap = collector->CaptureSnapshot();
+
+            dq.TryEnqueue([weak, collector = std::move(collector), snap = std::move(firstSnap)]() mutable {
+                auto self = weak.get();
+                if (!self) return;
+
+                self->m_collector = std::move(collector);
+                const uint64_t totalRamGiB = self->m_collector->RamHardware().totalPhysicalBytes / (1024ULL * 1024 * 1024);
+                if (totalRamGiB < 30) {
+                    ToolTipService::SetToolTip(
+                        self->DisableMemCompButton(),
+                        box_value(std::format(
+                            L"NOT RECOMMENDED on this PC ({} GiB RAM).\n\nWhat is Memory Compression? A built-in Windows feature that shrinks idle RAM instead of writing to your slower SSD/HDD. Disabling it under 32 GB RAM usually causes more stuttering.",
+                            totalRamGiB)));
+                } else {
+                    ToolTipService::SetToolTip(
+                        self->DisableMemCompButton(),
+                        box_value(std::format(
+                            L"Optional on this workstation ({} GiB RAM).\n\nWhat is Memory Compression? Windows shrinks idle RAM in the background. On 32+ GB PCs with plenty of free RAM, disabling it (requires Admin + reboot, reversible in Audit Log) avoids minor compression CPU overhead.",
+                            totalRamGiB)));
+                }
+
+                self->m_lastSnapshot = std::move(snap);
+                self->m_spikeRecorder.Record(self->m_lastSnapshot);
+                self->CollectorLatencyText().Text(std::format(L"Collector: {} us | Procs: {}",
+                    self->m_lastSnapshot.collectorDurationUs, self->m_lastSnapshot.processes.size()));
+
+                if (self->m_activeTag == L"overview") self->RenderOverview();
+                else if (self->m_activeTag == L"ram" && self->m_secondaryPoolsReady) self->RenderRamPage();
+                else if (self->m_activeTag == L"cpu" && self->m_secondaryPoolsReady) self->RenderCpuPage();
+                else if (self->m_activeTag == L"handles" && self->m_secondaryPoolsReady) self->RenderHandlesPage();
+                else if (self->m_activeTag == L"storage" && self->m_secondaryPoolsReady) self->RenderStoragePage();
+                else if (self->m_activeTag == L"gpu" && self->m_secondaryPoolsReady) self->RenderGpuPage();
+                else if (self->m_activeTag == L"network" && self->m_secondaryPoolsReady) self->RenderNetworkPage();
+                else if (self->m_activeTag == L"security" && self->m_secondaryPoolsReady) self->RenderSecurityPage();
+                else if (self->m_activeTag == L"startup" && self->m_secondaryPoolsReady) self->RenderStartupPage();
+                else if (self->m_activeTag == L"timeline" && self->m_secondaryPoolsReady) self->RenderTimelinePage();
+                else if (self->m_activeTag == L"hwh" && self->m_secondaryPoolsReady) self->RenderHardwareHealthPage();
+                else if (self->m_activeTag == L"audit") self->RenderAuditPage();
+
+                self->m_timer.Start();
+            });
+        }).detach();
+    }
+
+    void MainWindow::InitOverviewPool()
+    {
+        auto bList = BottlenecksList();
+        m_bottleneckRows.reserve(kMaxBottlenecks);
+        for (size_t i = 0; i < kMaxBottlenecks; ++i) {
+            TextBlock tb;
+            tb.TextWrapping(TextWrapping::Wrap);
+            tb.Visibility(Visibility::Collapsed);
+            bList.Children().Append(tb);
+            m_bottleneckRows.push_back(tb);
+        }
+    }
+
+    void MainWindow::InitSectionSplitters()
+    {
+        auto attachSplitter = [](Grid const& grid, uint32_t leftCol, uint32_t rightCol,
+                                 Border const& grip, double minLeft, double minRight,
+                                 GridLength defaultLeft, GridLength defaultRight, bool fixedLeftMode)
+        {
+            struct DragState {
+                bool dragging = false;
+                double startX = 0.0;
+                double startLeftW = 0.0;
+                double startRightW = 0.0;
+            };
+            auto st = std::make_shared<DragState>();
+            auto normalBrush = SolidColorBrush(winrt::Windows::UI::Color{ 70, 160, 160, 160 });
+            auto hoverBrush  = SolidColorBrush(winrt::Windows::UI::Color{ 220, 0, 160, 255 });
+
+            auto setIndicatorBrush = [grip](Brush const& b) {
+                if (auto inner = grip.Child().try_as<Border>()) inner.Background(b);
+            };
+
+            grip.PointerEntered([setIndicatorBrush, hoverBrush](auto&&, auto&&) {
+                setIndicatorBrush(hoverBrush);
+            });
+            grip.PointerExited([st, setIndicatorBrush, normalBrush](auto&&, auto&&) {
+                if (!st->dragging) setIndicatorBrush(normalBrush);
+            });
+            grip.PointerPressed([grid, leftCol, rightCol, grip, st](auto&&, Input::PointerRoutedEventArgs const& e) {
+                auto cols = grid.ColumnDefinitions();
+                if (leftCol >= cols.Size() || rightCol >= cols.Size()) return;
+                st->dragging = true;
+                st->startX = e.GetCurrentPoint(grid).Position().X;
+                st->startLeftW = cols.GetAt(leftCol).ActualWidth();
+                st->startRightW = cols.GetAt(rightCol).ActualWidth();
+                grip.CapturePointer(e.Pointer());
+                e.Handled(true);
+            });
+            grip.PointerMoved([grid, leftCol, rightCol, minLeft, minRight, fixedLeftMode, st](auto&&, Input::PointerRoutedEventArgs const& e) {
+                if (!st->dragging) return;
+                auto cols = grid.ColumnDefinitions();
+                const double dx = e.GetCurrentPoint(grid).Position().X - st->startX;
+                if (fixedLeftMode) {
+                    const double maxW = (std::max)(minLeft, grid.ActualWidth() - minRight - 16.0);
+                    const double newLeft = std::clamp(st->startLeftW + dx, minLeft, maxW);
+                    cols.GetAt(leftCol).Width(GridLengthHelper::FromPixels(newLeft));
+                } else {
+                    const double total = st->startLeftW + st->startRightW;
+                    if (total <= minLeft + minRight) return;
+                    const double newLeft = std::clamp(st->startLeftW + dx, minLeft, total - minRight);
+                    const double newRight = total - newLeft;
+                    cols.GetAt(leftCol).Width(GridLengthHelper::FromValueAndType(newLeft, GridUnitType::Star));
+                    cols.GetAt(rightCol).Width(GridLengthHelper::FromValueAndType(newRight, GridUnitType::Star));
+                }
+                e.Handled(true);
+            });
+            grip.PointerReleased([grip, st, setIndicatorBrush, normalBrush](auto&&, Input::PointerRoutedEventArgs const& e) {
+                if (!st->dragging) return;
+                st->dragging = false;
+                grip.ReleasePointerCapture(e.Pointer());
+                setIndicatorBrush(normalBrush);
+                e.Handled(true);
+            });
+            grip.PointerCaptureLost([st, setIndicatorBrush, normalBrush](auto&&, auto&&) {
+                st->dragging = false;
+                setIndicatorBrush(normalBrush);
+            });
+            grip.DoubleTapped([grid, leftCol, rightCol, defaultLeft, defaultRight](auto&&, auto&&) {
+                auto cols = grid.ColumnDefinitions();
+                if (leftCol < cols.Size()) cols.GetAt(leftCol).Width(defaultLeft);
+                if (rightCol < cols.Size()) cols.GetAt(rightCol).Width(defaultRight);
+            });
+        };
+
+        attachSplitter(CpuSplitGrid(), 0, 2, CpuSplitter(), 240.0, 200.0,
+                       GridLengthHelper::FromValueAndType(3, GridUnitType::Star),
+                       GridLengthHelper::FromValueAndType(2, GridUnitType::Star), false);
+
+        attachSplitter(HandlesSplitGrid(), 0, 2, HandlesSplitter(), 220.0, 180.0,
+                       GridLengthHelper::FromValueAndType(3, GridUnitType::Star),
+                       GridLengthHelper::FromValueAndType(2, GridUnitType::Star), false);
+
+        attachSplitter(SecuritySplitGrid(), 0, 2, SecuritySplitter1(), 180.0, 160.0,
+                       GridLengthHelper::FromValueAndType(2, GridUnitType::Star),
+                       GridLengthHelper::FromValueAndType(2, GridUnitType::Star), false);
+
+        attachSplitter(SecuritySplitGrid(), 2, 4, SecuritySplitter2(), 160.0, 130.0,
+                       GridLengthHelper::FromValueAndType(2, GridUnitType::Star),
+                       GridLengthHelper::FromValueAndType(1, GridUnitType::Star), false);
+
+        attachSplitter(StartupSplitGrid(), 0, 2, StartupSplitter1(), 180.0, 180.0,
+                       GridLengthHelper::FromValueAndType(1, GridUnitType::Star),
+                       GridLengthHelper::FromValueAndType(1, GridUnitType::Star), false);
+
+        attachSplitter(StartupSplitGrid(), 2, 4, StartupSplitter2(), 180.0, 180.0,
+                       GridLengthHelper::FromValueAndType(1, GridUnitType::Star),
+                       GridLengthHelper::FromValueAndType(1, GridUnitType::Star), false);
+
+        attachSplitter(DebloatStep2View(), 0, 2, DebloatRailSplitter(), 150.0, 300.0,
+                       GridLengthHelper::FromPixels(220.0),
+                       GridLengthHelper::FromValueAndType(1, GridUnitType::Star), true);
+    }
+
+    void MainWindow::EnsureSecondaryPools()
+    {
+        if (m_secondaryPoolsReady) return;
+        m_secondaryPoolsReady = true;
+        InitPools();
     }
 
     void MainWindow::UpdateSortHeaderLabels(TableSortState& state)
@@ -239,7 +407,28 @@ namespace winrt::SysPulse::implementation
 
             state.baseLabels = labels;
             state.headerButtons.clear();
+            auto defaultWidths = colWidths;
+            auto applyColWidthToAllRows = [host](uint32_t gridColIdx, GridLength const& len) {
+                for (auto const& child : host.Children()) {
+                    if (auto rowGrid = child.try_as<Grid>()) {
+                        auto cols = rowGrid.ColumnDefinitions();
+                        if (gridColIdx < cols.Size()) {
+                            cols.GetAt(gridColIdx).Width(len);
+                        }
+                    }
+                }
+            };
+
+            auto gripNormal = SolidColorBrush(winrt::Windows::UI::Color{ 55, 160, 160, 160 });
+            auto gripHover  = SolidColorBrush(winrt::Windows::UI::Color{ 220, 0, 160, 255 });
+
             for (size_t i = 0; i < labels.size(); ++i) {
+                Grid cell;
+                ColumnDefinition cBtn; cBtn.Width(GridLengthHelper::FromValueAndType(1, GridUnitType::Star));
+                ColumnDefinition cGrip; cGrip.Width(GridLengthHelper::FromPixels(8));
+                cell.ColumnDefinitions().Append(cBtn);
+                cell.ColumnDefinitions().Append(cGrip);
+
                 Button btn;
                 btn.Background(SolidColorBrush(winrt::Windows::UI::Color{ 0, 0, 0, 0 }));
                 btn.BorderThickness({ 0, 0, 0, 0 });
@@ -247,7 +436,7 @@ namespace winrt::SysPulse::implementation
                 btn.FontSize(12);
                 btn.HorizontalAlignment(HorizontalAlignment::Left);
                 ToolTipService::SetToolTip(btn, box_value(
-                    L"Left-click: sort → flip → remove (3rd click).\nRight-click: remove this column from sort.\nPrevious sort columns automatically become 2nd & 3rd tie-breakers."));
+                    L"Left-click: sort → flip → remove (3rd click).\nRight-click: remove this column from sort.\nDrag the right edge to resize this column."));
                 const int colIdx = static_cast<int>(i);
                 btn.Click([this, &state, colIdx, onSort](auto&&, auto&&) {
                     if (!state.keys.empty() && state.keys[0].col == colIdx) {
@@ -281,24 +470,79 @@ namespace winrt::SysPulse::implementation
                         onSort();
                     }
                 });
-                Grid::SetColumn(btn, static_cast<int32_t>(i + 1));
-                hdr.Children().Append(btn);
+                Grid::SetColumn(btn, 0);
+                cell.Children().Append(btn);
+
+                // Drag-to-resize grip at right edge of every column header
+                Border grip;
+                grip.Width(8);
+                grip.Background(SolidColorBrush(winrt::Windows::UI::Color{ 0, 0, 0, 0 }));
+                grip.VerticalAlignment(VerticalAlignment::Stretch);
+                ToolTipService::SetToolTip(grip, box_value(L"Drag to resize column • Double-click to reset"));
+
+                Border bar;
+                bar.Width(2);
+                bar.Height(14);
+                bar.CornerRadius(CornerRadiusHelper::FromUniformRadius(1));
+                bar.HorizontalAlignment(HorizontalAlignment::Center);
+                bar.VerticalAlignment(VerticalAlignment::Center);
+                bar.Background(gripNormal);
+                grip.Child(bar);
+
+                struct ColDrag { bool active = false; double startX = 0.0; double startW = 0.0; };
+                auto cd = std::make_shared<ColDrag>();
+                const uint32_t gridCol = static_cast<uint32_t>(i + 1);
+
+                grip.PointerEntered([bar, gripHover](auto&&, auto&&) { bar.Background(gripHover); });
+                grip.PointerExited([cd, bar, gripNormal](auto&&, auto&&) {
+                    if (!cd->active) bar.Background(gripNormal);
+                });
+                grip.PointerPressed([hdr, grip, cd, gridCol](auto&&, Input::PointerRoutedEventArgs const& e) {
+                    auto cols = hdr.ColumnDefinitions();
+                    if (gridCol >= cols.Size()) return;
+                    cd->active = true;
+                    cd->startX = e.GetCurrentPoint(hdr).Position().X;
+                    cd->startW = cols.GetAt(gridCol).ActualWidth();
+                    grip.CapturePointer(e.Pointer());
+                    e.Handled(true);
+                });
+                grip.PointerMoved([hdr, cd, gridCol, applyColWidthToAllRows](auto&&, Input::PointerRoutedEventArgs const& e) {
+                    if (!cd->active) return;
+                    const double dx = e.GetCurrentPoint(hdr).Position().X - cd->startX;
+                    const double newW = std::clamp(cd->startW + dx, 55.0, 900.0);
+                    applyColWidthToAllRows(gridCol, GridLengthHelper::FromPixels(newW));
+                    e.Handled(true);
+                });
+                grip.PointerReleased([grip, bar, gripNormal, cd](auto&&, Input::PointerRoutedEventArgs const& e) {
+                    if (!cd->active) return;
+                    cd->active = false;
+                    grip.ReleasePointerCapture(e.Pointer());
+                    bar.Background(gripNormal);
+                    e.Handled(true);
+                });
+                grip.PointerCaptureLost([bar, gripNormal, cd](auto&&, auto&&) {
+                    cd->active = false;
+                    bar.Background(gripNormal);
+                });
+                grip.DoubleTapped([defaultWidths, applyColWidthToAllRows](auto&&, auto&&) {
+                    for (size_t k = 0; k < defaultWidths.size(); ++k) {
+                        const double w = defaultWidths[k];
+                        auto len = (w <= 0.0) ? GridLengthHelper::FromValueAndType(1, GridUnitType::Star)
+                                              : GridLengthHelper::FromPixels(w);
+                        applyColWidthToAllRows(static_cast<uint32_t>(k + 1), len);
+                    }
+                });
+
+                Grid::SetColumn(grip, 1);
+                cell.Children().Append(grip);
+
+                Grid::SetColumn(cell, static_cast<int32_t>(i + 1));
+                hdr.Children().Append(cell);
                 state.headerButtons.push_back(btn);
             }
             UpdateSortHeaderLabels(state);
             host.Children().Append(hdr);
         };
-
-        // 1. Overview bottlenecks pool
-        auto bList = BottlenecksList();
-        m_bottleneckRows.reserve(kMaxBottlenecks);
-        for (size_t i = 0; i < kMaxBottlenecks; ++i) {
-            TextBlock tb;
-            tb.TextWrapping(TextWrapping::Wrap);
-            tb.Visibility(Visibility::Collapsed);
-            bList.Children().Append(tb);
-            m_bottleneckRows.push_back(tb);
-        }
 
         // 2. RAM Top-8 Chart pool
         auto rChart = RamChartPanel();
@@ -389,7 +633,8 @@ namespace winrt::SysPulse::implementation
         }
 
         // 4. Per-Core CPU bars pool
-        const uint32_t coreCount = std::max<uint32_t>(m_collector->Topology().logicalCores, 1);
+        const uint32_t rawCores = m_collector ? m_collector->Topology().logicalCores : std::thread::hardware_concurrency();
+        const uint32_t coreCount = rawCores > 0 ? rawCores : 1u;
         auto coresPanel = CpuCoresPanel();
         m_coreBarRows.resize(coreCount);
         for (uint32_t i = 0; i < coreCount; i += 2) {
@@ -814,6 +1059,7 @@ namespace winrt::SysPulse::implementation
         }
 
         OverviewPanel().Visibility(m_activeTag == L"overview" ? Visibility::Visible : Visibility::Collapsed);
+        OptimizePanel().Visibility(m_activeTag == L"optimize" ? Visibility::Visible : Visibility::Collapsed);
         RamPanel().Visibility(m_activeTag == L"ram" ? Visibility::Visible : Visibility::Collapsed);
         CpuPanel().Visibility(m_activeTag == L"cpu" ? Visibility::Visible : Visibility::Collapsed);
         HandlesPanel().Visibility(m_activeTag == L"handles" ? Visibility::Visible : Visibility::Collapsed);
@@ -824,9 +1070,15 @@ namespace winrt::SysPulse::implementation
         StartupPanel().Visibility(m_activeTag == L"startup" ? Visibility::Visible : Visibility::Collapsed);
         TimelinePanel().Visibility(m_activeTag == L"timeline" ? Visibility::Visible : Visibility::Collapsed);
         HardwareHealthPanel().Visibility(m_activeTag == L"hwh" ? Visibility::Visible : Visibility::Collapsed);
+        DebloatPanel().Visibility(m_activeTag == L"debloat" ? Visibility::Visible : Visibility::Collapsed);
         AuditPanel().Visibility(m_activeTag == L"audit" ? Visibility::Visible : Visibility::Collapsed);
 
+        if (m_activeTag != L"overview" && m_activeTag != L"optimize" && m_activeTag != L"debloat" && m_activeTag != L"audit") {
+            EnsureSecondaryPools();
+        }
+
         if (m_activeTag == L"overview") RenderOverview();
+        else if (m_activeTag == L"optimize") RenderOptimizePage();
         else if (m_activeTag == L"ram") RenderRamPage();
         else if (m_activeTag == L"cpu") RenderCpuPage();
         else if (m_activeTag == L"handles") RenderHandlesPage();
@@ -837,6 +1089,7 @@ namespace winrt::SysPulse::implementation
         else if (m_activeTag == L"startup") RenderStartupPage();
         else if (m_activeTag == L"timeline") RenderTimelinePage();
         else if (m_activeTag == L"hwh") RenderHardwareHealthPage();
+        else if (m_activeTag == L"debloat") RenderDebloatPage();
         else if (m_activeTag == L"audit") RenderAuditPage();
     }
 
@@ -859,27 +1112,48 @@ namespace winrt::SysPulse::implementation
 
     void MainWindow::RefreshTelemetry()
     {
-        m_lastSnapshot = m_collector->CaptureSnapshot();
-        m_spikeRecorder.Record(m_lastSnapshot);
-        CollectorLatencyText().Text(std::format(L"Collector: {} us | Procs: {}",
-            m_lastSnapshot.collectorDurationUs, m_lastSnapshot.processes.size()));
+        if (!m_collector) return;
+        bool expected = false;
+        if (!m_telemetryBusy.compare_exchange_strong(expected, true)) {
+            return;
+        }
 
-        if (m_activeTag == L"overview") RenderOverview();
-        else if (m_activeTag == L"ram") RenderRamPage();
-        else if (m_activeTag == L"cpu") RenderCpuPage();
-        else if (m_activeTag == L"handles") RenderHandlesPage();
-        else if (m_activeTag == L"storage") RenderStoragePage();
-        else if (m_activeTag == L"gpu") RenderGpuPage();
-        else if (m_activeTag == L"network") RenderNetworkPage();
-        else if (m_activeTag == L"security") RenderSecurityPage();
-        else if (m_activeTag == L"startup") RenderStartupPage();
-        else if (m_activeTag == L"timeline") RenderTimelinePage();
-        else if (m_activeTag == L"hwh") RenderHardwareHealthPage();
-        else if (m_activeTag == L"audit") RenderAuditPage();
+        auto dq = DispatcherQueue();
+        auto weak = get_weak();
+        auto collector = m_collector;
+
+        std::thread([dq, weak, collector]() {
+            auto snap = collector->CaptureSnapshot();
+            dq.TryEnqueue([weak, snap = std::move(snap)]() mutable {
+                auto self = weak.get();
+                if (!self) return;
+
+                self->m_lastSnapshot = std::move(snap);
+                self->m_spikeRecorder.Record(self->m_lastSnapshot);
+                self->CollectorLatencyText().Text(std::format(L"Collector: {} us | Procs: {}",
+                    self->m_lastSnapshot.collectorDurationUs, self->m_lastSnapshot.processes.size()));
+
+                if (self->m_activeTag == L"overview") self->RenderOverview();
+                else if (self->m_activeTag == L"ram" && self->m_secondaryPoolsReady) self->RenderRamPage();
+                else if (self->m_activeTag == L"cpu" && self->m_secondaryPoolsReady) self->RenderCpuPage();
+                else if (self->m_activeTag == L"handles" && self->m_secondaryPoolsReady) self->RenderHandlesPage();
+                else if (self->m_activeTag == L"storage" && self->m_secondaryPoolsReady) self->RenderStoragePage();
+                else if (self->m_activeTag == L"gpu" && self->m_secondaryPoolsReady) self->RenderGpuPage();
+                else if (self->m_activeTag == L"network" && self->m_secondaryPoolsReady) self->RenderNetworkPage();
+                else if (self->m_activeTag == L"security" && self->m_secondaryPoolsReady) self->RenderSecurityPage();
+                else if (self->m_activeTag == L"startup" && self->m_secondaryPoolsReady) self->RenderStartupPage();
+                else if (self->m_activeTag == L"timeline" && self->m_secondaryPoolsReady) self->RenderTimelinePage();
+                else if (self->m_activeTag == L"hwh" && self->m_secondaryPoolsReady) self->RenderHardwareHealthPage();
+                else if (self->m_activeTag == L"audit") self->RenderAuditPage();
+
+                self->m_telemetryBusy.store(false);
+            });
+        }).detach();
     }
 
     void MainWindow::RenderOverview()
     {
+        if (!m_collector) return;
         const auto& topo = m_collector->Topology();
         const auto& ramHw = m_collector->RamHardware();
         const auto& s = m_lastSnapshot;
@@ -1192,6 +1466,7 @@ namespace winrt::SysPulse::implementation
 
     void MainWindow::RenderCpuPage()
     {
+        if (!m_collector) return;
         const auto& topo = m_collector->Topology();
         const auto& s = m_lastSnapshot;
 
@@ -2278,7 +2553,7 @@ namespace winrt::SysPulse::implementation
     {
         const auto res = m_remediation->ApplyFix(FixActionType::SetPowerPlanHighPerf, 0, L"High Performance");
         ShowBanner(res.success ? InfoBarSeverity::Success : InfoBarSeverity::Warning, L"Power Plan", res.message);
-        m_collector->ForceRefreshSlowSources();
+        if (m_collector) m_collector->ForceRefreshSlowSources();
         RefreshTelemetry();
     }
 
@@ -2286,7 +2561,7 @@ namespace winrt::SysPulse::implementation
     {
         const auto res = m_remediation->ApplyFix(FixActionType::SetPowerPlanBalanced, 0, L"Balanced");
         ShowBanner(res.success ? InfoBarSeverity::Success : InfoBarSeverity::Warning, L"Power Plan", res.message);
-        m_collector->ForceRefreshSlowSources();
+        if (m_collector) m_collector->ForceRefreshSlowSources();
         RefreshTelemetry();
     }
 
@@ -2294,7 +2569,7 @@ namespace winrt::SysPulse::implementation
     {
         const auto res = m_remediation->ApplyFix(FixActionType::SetPowerPlanPowerSaver, 0, L"Power Saver");
         ShowBanner(res.success ? InfoBarSeverity::Success : InfoBarSeverity::Warning, L"Power Plan", res.message);
-        m_collector->ForceRefreshSlowSources();
+        if (m_collector) m_collector->ForceRefreshSlowSources();
         RefreshTelemetry();
     }
 
@@ -2313,7 +2588,7 @@ namespace winrt::SysPulse::implementation
         ShowBanner(ok == m_selectedStartupKeys.size() ? InfoBarSeverity::Success : InfoBarSeverity::Warning,
                    L"Disable Startup Apps", std::format(L"Disabled {}/{} item(s). {}", ok, m_selectedStartupKeys.size(), lastErr));
         m_selectedStartupKeys.clear();
-        m_collector->ForceRefreshSlowSources();
+        if (m_collector) m_collector->ForceRefreshSlowSources();
         RefreshTelemetry();
     }
 
@@ -2332,7 +2607,7 @@ namespace winrt::SysPulse::implementation
         ShowBanner(ok == m_selectedStartupKeys.size() ? InfoBarSeverity::Success : InfoBarSeverity::Warning,
                    L"Re-Enable Startup Apps", std::format(L"Re-enabled {}/{} item(s). {}", ok, m_selectedStartupKeys.size(), lastErr));
         m_selectedStartupKeys.clear();
-        m_collector->ForceRefreshSlowSources();
+        if (m_collector) m_collector->ForceRefreshSlowSources();
         RefreshTelemetry();
     }
 
@@ -2351,7 +2626,7 @@ namespace winrt::SysPulse::implementation
         ShowBanner(ok == m_selectedServiceKeys.size() ? InfoBarSeverity::Success : InfoBarSeverity::Warning,
                    L"Set Service Manual Start", std::format(L"Updated {}/{} service(s). {}", ok, m_selectedServiceKeys.size(), lastErr));
         m_selectedServiceKeys.clear();
-        m_collector->ForceRefreshSlowSources();
+        if (m_collector) m_collector->ForceRefreshSlowSources();
         RefreshTelemetry();
     }
 
@@ -2370,7 +2645,7 @@ namespace winrt::SysPulse::implementation
         ShowBanner(ok == m_selectedServiceKeys.size() ? InfoBarSeverity::Success : InfoBarSeverity::Warning,
                    L"Restore Auto Start", std::format(L"Updated {}/{} service(s). {}", ok, m_selectedServiceKeys.size(), lastErr));
         m_selectedServiceKeys.clear();
-        m_collector->ForceRefreshSlowSources();
+        if (m_collector) m_collector->ForceRefreshSlowSources();
         RefreshTelemetry();
     }
 
@@ -2384,6 +2659,10 @@ namespace winrt::SysPulse::implementation
     // Phase 4 Handlers
     void MainWindow::OnExportReportClick(IInspectable const&, RoutedEventArgs const&)
     {
+        if (!m_collector) {
+            ShowBanner(InfoBarSeverity::Informational, L"Export", L"Telemetry is still loading — try again in a second.");
+            return;
+        }
         std::wstring path;
         if (SpikeRecorder::ExportDiagnosticReport(m_collector->Topology(), m_collector->RamHardware(), m_lastSnapshot, path)) {
             ShowBanner(InfoBarSeverity::Success, L"Diagnostic Report Exported", std::format(L"Saved report to {}", path));
@@ -2454,7 +2733,7 @@ namespace winrt::SysPulse::implementation
         ShowBanner(InfoBarSeverity::Success, L"Storage Cleanup",
                    std::format(L"Cleaned {}/{} selected location(s). {}", ok, m_selectedJunkIds.size(), lastMsg));
         m_selectedJunkIds.clear();
-        m_collector->ForceRefreshSlowSources();
+        if (m_collector) m_collector->ForceRefreshSlowSources();
         RefreshTelemetry();
     }
 
@@ -2514,7 +2793,7 @@ namespace winrt::SysPulse::implementation
         ShowBanner(ok == m_selectedTaskPaths.size() ? InfoBarSeverity::Success : InfoBarSeverity::Warning,
                    L"Disable Scheduled Tasks", std::format(L"Disabled {}/{} task(s). {}", ok, m_selectedTaskPaths.size(), lastMsg));
         m_selectedTaskPaths.clear();
-        m_collector->ForceRefreshSlowSources();
+        if (m_collector) m_collector->ForceRefreshSlowSources();
         RefreshTelemetry();
     }
 
@@ -2534,7 +2813,7 @@ namespace winrt::SysPulse::implementation
         ShowBanner(ok == m_selectedTaskPaths.size() ? InfoBarSeverity::Success : InfoBarSeverity::Warning,
                    L"Re-Enable Scheduled Tasks", std::format(L"Enabled {}/{} task(s). {}", ok, m_selectedTaskPaths.size(), lastMsg));
         m_selectedTaskPaths.clear();
-        m_collector->ForceRefreshSlowSources();
+        if (m_collector) m_collector->ForceRefreshSlowSources();
         RefreshTelemetry();
     }
 
@@ -2596,7 +2875,7 @@ namespace winrt::SysPulse::implementation
         CpuTestRing().Visibility(Visibility::Visible);
         CpuTestRing().IsActive(true);
         CpuTestBadgeText().Text(L"Running...");
-        const uint32_t cores = m_collector->Topology().logicalCores;
+        const uint32_t cores = m_collector ? m_collector->Topology().logicalCores : std::thread::hardware_concurrency();
         auto dq = this->DispatcherQueue();
         auto weakThis = get_weak();
         std::thread([dq, weakThis, cores]() {
@@ -2618,7 +2897,7 @@ namespace winrt::SysPulse::implementation
     {
         const auto res = m_remediation->ApplyFix(FixActionType::RestoreCpuBoostAndMaxState, 0, L"CPU Power & Turbo Boost");
         ShowBanner(res.success ? InfoBarSeverity::Success : InfoBarSeverity::Warning, L"CPU Power & Turbo Boost", res.message);
-        m_collector->ForceRefreshSlowSources();
+        if (m_collector) m_collector->ForceRefreshSlowSources();
         RefreshTelemetry();
     }
 
@@ -2626,7 +2905,7 @@ namespace winrt::SysPulse::implementation
     {
         const auto res = m_remediation->ApplyFix(FixActionType::DisableNtfs8dot3, 0, L"NTFS 8.3 Short Names");
         ShowBanner(res.success ? InfoBarSeverity::Success : InfoBarSeverity::Warning, L"NTFS 8.3 Names", res.message);
-        m_collector->ForceRefreshSlowSources();
+        if (m_collector) m_collector->ForceRefreshSlowSources();
         RefreshTelemetry();
     }
 
@@ -2646,7 +2925,7 @@ namespace winrt::SysPulse::implementation
         }
         ShowBanner(ok == total ? InfoBarSeverity::Success : InfoBarSeverity::Warning,
                    L"Disconnect Stale Drives", std::format(L"Disconnected {}/{} offline mapped drive(s).", ok, total));
-        m_collector->ForceRefreshSlowSources();
+        if (m_collector) m_collector->ForceRefreshSlowSources();
         RefreshTelemetry();
     }
 

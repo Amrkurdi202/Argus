@@ -79,6 +79,12 @@
     <ClInclude Include="include\syspulse\hardware_audit_collector.hpp" />
     <ClInclude Include="include\syspulse\hardware_integrity.hpp" />
     <ClInclude Include="include\syspulse\timer_resolution_collector.hpp" />
+    <ClInclude Include="include\syspulse\debloat_types.hpp" />
+    <ClInclude Include="include\syspulse\debloat_catalog.hpp" />
+    <ClInclude Include="include\syspulse\debloat_engine.hpp" />
+    <ClInclude Include="include\syspulse\auto_optimizer.hpp" />
+    <ClInclude Include="src\debloat_internal.hpp" />
+    <ClInclude Include="src\debloat_start2_bin.hpp" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="src\cpu_topology.cpp" />
@@ -96,6 +102,12 @@
     <ClCompile Include="src\hardware_audit_collector.cpp" />
     <ClCompile Include="src\hardware_integrity.cpp" />
     <ClCompile Include="src\timer_resolution_collector.cpp" />
+    <ClCompile Include="src\debloat_catalog.cpp" />
+    <ClCompile Include="src\debloat_registry.cpp" />
+    <ClCompile Include="src\debloat_apps.cpp" />
+    <ClCompile Include="src\debloat_system.cpp" />
+    <ClCompile Include="src\debloat_engine.cpp" />
+    <ClCompile Include="src\auto_optimizer.cpp" />
     <ClCompile Include="src\simd_avx2.cpp">
       <EnableEnhancedInstructionSet>AdvancedVectorExtensions2</EnableEnhancedInstructionSet>
     </ClCompile>

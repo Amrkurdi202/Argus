@@ -118,6 +118,8 @@
     <ClCompile Include="MainWindow.xaml.cpp">
       <DependentUpon>MainWindow.xaml</DependentUpon>
     </ClCompile>
+    <ClCompile Include="MainWindow.Debloat.cpp" />
+    <ClCompile Include="MainWindow.Optimize.cpp" />
     <ClCompile Include="$(GeneratedFilesDir)module.g.cpp" />
     <ClCompile Include="$(IntDir)XamlTypeInfo.g.cpp" />
     <ClCompile Include="$(IntDir)XamlTypeInfo.Impl.g.cpp" />

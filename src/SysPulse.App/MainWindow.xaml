@@ -14,29 +14,38 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <!-- Top Telemetry Status Bar -->
-        <Grid Grid.Row="0" Padding="16,10" Background="{ThemeResource LayerFillColorDefaultBrush}"
+        <!-- Native Fluent Integrated Title Bar (Mica) -->
+        <Grid x:Name="AppTitleBar" Grid.Row="0" Height="48"
+              Background="Transparent"
               BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="0,0,0,1">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
+                <ColumnDefinition x:Name="TitleBarRightInsetCol" Width="144" />
             </Grid.ColumnDefinitions>
-            <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
-                <Image x:Name="AppLogoImage" Width="28" Height="28" VerticalAlignment="Center" />
-                <TextBlock Text="Argus" FontSize="19" FontWeight="Bold" VerticalAlignment="Center" />
-                <Border x:Name="PrivilegeBadge" CornerRadius="4" Padding="8,2" VerticalAlignment="Center"
-                        Background="{ThemeResource SystemFillColorAttentionBackgroundBrush}">
-                    <TextBlock x:Name="PrivilegeText" Text="Standard User" FontSize="12" FontWeight="SemiBold" />
-                </Border>
-                <TextBlock x:Name="CollectorLatencyText" Text="Collector: -- us" FontSize="12"
-                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
-            </StackPanel>
-            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                <Button Content="Export Report" Click="OnExportReportClick"
+
+            <!-- Draggable Title & Live Status Region -->
+            <Grid x:Name="AppTitleBarDragRegion" Grid.Column="0" Background="Transparent" Padding="14,0,12,0">
+                <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                    <Image x:Name="AppLogoImage" Width="22" Height="22" VerticalAlignment="Center" />
+                    <TextBlock Text="Argus" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" />
+                    <Border x:Name="PrivilegeBadge" CornerRadius="10" Padding="8,2" VerticalAlignment="Center"
+                            Background="{ThemeResource SystemFillColorAttentionBackgroundBrush}">
+                        <TextBlock x:Name="PrivilegeText" Text="Standard User" FontSize="11" FontWeight="SemiBold" />
+                    </Border>
+                    <TextBlock x:Name="CollectorLatencyText" Text="Collector: -- us" FontSize="11"
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center"
+                               TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+            </Grid>
+
+            <!-- Clickable Action Buttons (outside drag region so clicks always register) -->
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" Margin="0,0,8,0">
+                <Button Content="Export Report" Click="OnExportReportClick" Padding="10,4" FontSize="12"
                         ToolTipService.ToolTip="What this does: Saves a clean text summary of your PC's hardware limits, temps, bottlenecks, and top apps to your Desktop (Argus_Diagnostic_Report.txt)." />
-                <ToggleButton x:Name="PauseToggle" Content="Pause Updates" Click="OnPauseToggleClick"
+                <ToggleButton x:Name="PauseToggle" Content="Pause Updates" Click="OnPauseToggleClick" Padding="10,4" FontSize="12"
                               ToolTipService.ToolTip="Freeze the live numbers so you can read and check items without the list moving." />
-                <Button Content="Refresh Now" Click="OnRefreshNowClick"
+                <Button Content="Refresh Now" Click="OnRefreshNowClick" Padding="10,4" FontSize="12"
                         ToolTipService.ToolTip="Take a fresh measurement of your PC right now." />
             </StackPanel>
         </Grid>
@@ -45,13 +54,20 @@
         <NavigationView x:Name="NavView" Grid.Row="1"
                         IsBackButtonVisible="Collapsed"
                         IsSettingsVisible="False"
-                        PaneDisplayMode="Left"
+                        PaneDisplayMode="Auto"
+                        CompactModeThresholdWidth="640"
+                        ExpandedModeThresholdWidth="1080"
                         OpenPaneLength="230"
                         SelectionChanged="OnNavSelectionChanged">
             <NavigationView.MenuItems>
                 <NavigationViewItem Content="Overview" Tag="overview" IsSelected="True">
                     <NavigationViewItem.Icon>
                         <FontIcon Glyph="&#xE9D9;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem Content="Auto Optimize" Tag="optimize">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xEC4A;" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
                 <NavigationViewItem Content="RAM &amp; Memory" Tag="ram">
@@ -102,6 +118,11 @@
                 <NavigationViewItem Content="Hardware Health &amp; Audit" Tag="hwh">
                     <NavigationViewItem.Icon>
                         <FontIcon Glyph="&#xE95E;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem Content="Clear Bloatware" Tag="debloat">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE74D;" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
                 <NavigationViewItem Content="Audit &amp; Undo Log" Tag="audit">
@@ -212,6 +233,238 @@
                     </StackPanel>
                 </ScrollViewer>
 
+                <!-- ==================== 1B. AUTO OPTIMIZE PANEL ==================== -->
+                <Grid x:Name="OptimizePanel" Grid.Row="1" Visibility="Collapsed" RowSpacing="14">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <!-- Top Header + 2-Mode Switcher -->
+                    <Grid Grid.Row="0" ColumnSpacing="14">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0" Spacing="2">
+                            <TextBlock Text="Auto Optimize" FontSize="22" FontWeight="SemiBold" />
+                            <TextBlock Text="Whole-PC scan &amp; one-click speedup across junk, hardware traps, startup, bloatware &amp; privacy — never removes Edge, Chrome, Paint, or Notepad."
+                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Top">
+                            <ToggleButton x:Name="OptimizeModeAutoBtn" Content="Autonomous" IsChecked="True" Click="OnOptimizeModeAutoClick" />
+                            <ToggleButton x:Name="OptimizeModeCustomBtn" Content="Customized" IsChecked="False" Click="OnOptimizeModeCustomClick" />
+                            <Button x:Name="OptimizeRescanBtn" Content="Rescan PC" Click="OnOptimizeRescanClick" />
+                        </StackPanel>
+                    </Grid>
+
+                    <!-- Main Scroll Area (Score Hero + Active Mode / Progress / Done) -->
+                    <ScrollViewer Grid.Row="1">
+                        <StackPanel Spacing="14" Padding="0,0,6,12">
+                            <!-- PC Health & Speed Score Hero Card -->
+                            <Border CornerRadius="8" Padding="18"
+                                    Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                                <Grid ColumnSpacing="18">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Border x:Name="OptimizeScoreBadge" Width="82" Height="82" CornerRadius="41"
+                                            Background="{ThemeResource SystemFillColorAttentionBackgroundBrush}"
+                                            BorderBrush="{ThemeResource AccentFillColorDefaultBrush}" BorderThickness="2">
+                                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                                            <ProgressRing x:Name="OptimizeScanRing" Width="28" Height="28" IsActive="False" Visibility="Collapsed" />
+                                            <TextBlock x:Name="OptimizeScoreText" Text="--" FontSize="26" FontWeight="Bold" HorizontalAlignment="Center" />
+                                            <TextBlock Text="/ 100" FontSize="11" HorizontalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                        </StackPanel>
+                                    </Border>
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="4">
+                                        <TextBlock x:Name="OptimizeHeroHeadline" Text="Scanning your entire PC for safe performance wins..."
+                                                   FontSize="17" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                        <TextBlock x:Name="OptimizeHeroSubtext" Text="Checking junk files, display Hz, CPU caps, startup apps, bloatware, AI &amp; privacy settings."
+                                                   FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
+
+                            <!-- MODE 1: AUTONOMOUS (5-Level Intensity Slider) -->
+                            <StackPanel x:Name="OptimizeAutoView" Spacing="14" Visibility="Visible">
+                                <Border CornerRadius="8" Padding="20"
+                                        Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                                    <StackPanel Spacing="12">
+                                        <Grid>
+                                            <TextBlock Text="Optimization Intensity" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                            <Border HorizontalAlignment="Right" CornerRadius="10" Padding="10,3"
+                                                    Background="{ThemeResource AccentFillColorDefaultBrush}">
+                                                <TextBlock x:Name="OptimizeLevelTitleText" Text="3 · Balanced (Recommended)" FontSize="12" FontWeight="SemiBold" Foreground="White" />
+                                            </Border>
+                                        </Grid>
+
+                                        <Slider x:Name="OptimizeLevelSlider" Minimum="1" Maximum="5" Value="3"
+                                                StepFrequency="1" TickFrequency="1" TickPlacement="BottomRight"
+                                                ValueChanged="OnOptimizeLevelSliderChanged" />
+
+                                        <!-- 5 Clickable Level Labels -->
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <Button Grid.Column="0" Content="Very Soft" HorizontalAlignment="Left" Background="Transparent" BorderThickness="0" FontSize="12" Padding="4,2" Click="OnOptimizeLevel1Click" />
+                                            <Button Grid.Column="1" Content="Soft" HorizontalAlignment="Center" Background="Transparent" BorderThickness="0" FontSize="12" Padding="4,2" Click="OnOptimizeLevel2Click" />
+                                            <Button Grid.Column="2" Content="Balanced" HorizontalAlignment="Center" Background="Transparent" BorderThickness="0" FontSize="12" FontWeight="SemiBold" Padding="4,2" Click="OnOptimizeLevel3Click" />
+                                            <Button Grid.Column="3" Content="Aggressive" HorizontalAlignment="Center" Background="Transparent" BorderThickness="0" FontSize="12" Padding="4,2" Click="OnOptimizeLevel4Click" />
+                                            <Button Grid.Column="4" Content="Very Aggressive" HorizontalAlignment="Right" Background="Transparent" BorderThickness="0" FontSize="12" Padding="4,2" Click="OnOptimizeLevel5Click" />
+                                        </Grid>
+
+                                        <TextBlock x:Name="OptimizeLevelDescText" Text="" FontSize="13" TextWrapping="Wrap"
+                                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" Margin="0,4,0,0" />
+                                    </StackPanel>
+                                </Border>
+
+                                <!-- 4 Live Impact Summary Cards -->
+                                <Grid ColumnSpacing="12">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+
+                                    <Border Grid.Column="0" CornerRadius="8" Padding="14"
+                                            Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                                        <StackPanel Spacing="4">
+                                            <TextBlock Text="Disk Space to Free" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                            <TextBlock x:Name="OptimizeStatDisk" Text="--" FontSize="22" FontWeight="Bold" />
+                                        </StackPanel>
+                                    </Border>
+                                    <Border Grid.Column="1" CornerRadius="8" Padding="14"
+                                            Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                                        <StackPanel Spacing="4">
+                                            <TextBlock Text="Bloat Apps to Remove" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                            <TextBlock x:Name="OptimizeStatApps" Text="0" FontSize="22" FontWeight="Bold" />
+                                        </StackPanel>
+                                    </Border>
+                                    <Border Grid.Column="2" CornerRadius="8" Padding="14"
+                                            Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                                        <StackPanel Spacing="4">
+                                            <TextBlock Text="Privacy &amp; Speed Tweaks" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                            <TextBlock x:Name="OptimizeStatTweaks" Text="0" FontSize="22" FontWeight="Bold" />
+                                        </StackPanel>
+                                    </Border>
+                                    <Border Grid.Column="3" CornerRadius="8" Padding="14"
+                                            Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                                        <StackPanel Spacing="4">
+                                            <TextBlock Text="Startup, Tasks &amp; Hardware" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                            <TextBlock x:Name="OptimizeStatSystem" Text="0" FontSize="22" FontWeight="Bold" />
+                                        </StackPanel>
+                                    </Border>
+                                </Grid>
+
+                                <!-- Quick Safety Assurance Strip -->
+                                <Border CornerRadius="8" Padding="14"
+                                        Background="{ThemeResource LayerFillColorDefaultBrush}"
+                                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                                    <Grid ColumnSpacing="10">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <FontIcon Grid.Column="0" Glyph="&#xE83D;" FontSize="16" VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="1" Text="Protected Essential Apps: Edge, Chrome, Paint, Notepad, Microsoft Store, Terminal, Photos &amp; Calculator are strictly protected and will never be removed."
+                                                   FontSize="12" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
+                                    </Grid>
+                                </Border>
+                            </StackPanel>
+
+                            <!-- MODE 2: CUSTOMIZED (Grouped Checkboxes) -->
+                            <StackPanel x:Name="OptimizeCustomView" Spacing="10" Visibility="Collapsed">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <TextBlock Text="Quick-fill checkboxes from level:" VerticalAlignment="Center" FontSize="12"
+                                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                    <Button Content="Very Soft" FontSize="12" Padding="8,3" Click="OnOptimizeLevel1Click" />
+                                    <Button Content="Soft" FontSize="12" Padding="8,3" Click="OnOptimizeLevel2Click" />
+                                    <Button Content="Balanced" FontSize="12" Padding="8,3" Click="OnOptimizeLevel3Click" />
+                                    <Button Content="Aggressive" FontSize="12" Padding="8,3" Click="OnOptimizeLevel4Click" />
+                                    <Button Content="Very Aggressive" FontSize="12" Padding="8,3" Click="OnOptimizeLevel5Click" />
+                                    <Button Content="Clear All" FontSize="12" Padding="8,3" Click="OnOptimizeClearAllClick" />
+                                </StackPanel>
+                                <StackPanel x:Name="OptimizeCustomGroupsPanel" Spacing="8" />
+                            </StackPanel>
+
+                            <!-- LIVE PROGRESS CARD -->
+                            <Border x:Name="OptimizeProgressView" CornerRadius="8" Padding="20" Visibility="Collapsed"
+                                    Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                                <StackPanel Spacing="12">
+                                    <Grid>
+                                        <TextBlock x:Name="OptimizeProgressTitle" Text="Optimizing your PC..." FontSize="17" FontWeight="SemiBold" />
+                                        <Button x:Name="OptimizeCancelBtn" Content="Cancel" HorizontalAlignment="Right" Click="OnOptimizeCancelClick" />
+                                    </Grid>
+                                    <ProgressBar x:Name="OptimizeProgressBar" Maximum="100" Value="0" />
+                                    <TextBlock x:Name="OptimizeProgressDetail" Text="" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                    <Expander Header="Live Activity Log" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+                                        <TextBlock x:Name="OptimizeLiveLogText" FontFamily="Consolas" FontSize="11" TextWrapping="Wrap" />
+                                    </Expander>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- BEFORE -> AFTER RESULTS CARD -->
+                            <Border x:Name="OptimizeDoneView" CornerRadius="8" Padding="20" Visibility="Collapsed"
+                                    Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                                <StackPanel Spacing="12">
+                                    <TextBlock x:Name="OptimizeDoneTitle" Text="Optimization Complete!" FontSize="19" FontWeight="SemiBold" />
+                                    <TextBlock x:Name="OptimizeDoneSummary" Text="" FontSize="13" TextWrapping="Wrap"
+                                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                    <StackPanel Orientation="Horizontal" Spacing="10">
+                                        <Button x:Name="OptimizeRestartExplorerBtn" Content="Restart File Explorer" Style="{ThemeResource AccentButtonStyle}"
+                                                Click="OnDebloatRestartExplorerClick" Visibility="Collapsed" />
+                                        <Button Content="Done &amp; Rescan" Click="OnOptimizeFinishClick" />
+                                    </StackPanel>
+                                    <Expander Header="Detailed Execution Log" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+                                        <TextBlock x:Name="OptimizeDoneLogText" FontFamily="Consolas" FontSize="11" TextWrapping="Wrap" />
+                                    </Expander>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </ScrollViewer>
+
+                    <!-- Sticky Bottom Action Bar -->
+                    <Border x:Name="OptimizeFooterBar" Grid.Row="2" CornerRadius="8" Padding="14,10"
+                            Background="{ThemeResource LayerFillColorDefaultBrush}"
+                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                        <Grid ColumnSpacing="12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
+                                <CheckBox x:Name="OptimizeRestorePointCb" Content="Create Restore Point + Undo Snapshot first" IsChecked="True" />
+                                <TextBlock x:Name="OptimizeSelectionText" Text="0 fixes selected" FontSize="11" FontWeight="SemiBold"
+                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" Margin="28,-4,0,0" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" HorizontalAlignment="Right" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                <Button x:Name="OptimizeCustomizePlanBtn" Content="Customize This Plan" Click="OnOptimizeModeCustomClick"
+                                        ToolTipService.ToolTip="Opens Customized checkboxes pre-filled from the selected intensity level so you can tweak individual items without changing the built-in presets." />
+                                <Button x:Name="OptimizeRunBtn"
+                                        Content="Optimize My PC Now" Style="{ThemeResource AccentButtonStyle}"
+                                        Padding="18,8" Click="OnOptimizeRunClick" />
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+                </Grid>
+
                 <!-- ==================== 2. RAM & MEMORY PANEL ==================== -->
                 <Grid x:Name="RamPanel" Grid.Row="1" Visibility="Collapsed" RowSpacing="12">
                     <Grid.RowDefinitions>
@@ -254,7 +507,7 @@
                     </StackPanel>
 
                     <!-- Checkbox Culprit List -->
-                    <ScrollViewer Grid.Row="3">
+                    <ScrollViewer Grid.Row="3" HorizontalScrollMode="Auto" HorizontalScrollBarVisibility="Auto">
                         <StackPanel x:Name="RamProcessList" Spacing="4" />
                     </ScrollViewer>
                 </Grid>
@@ -300,15 +553,21 @@
                                 ToolTipService.ToolTip="What this does: Cleanly restarts Windows Explorer (taskbar &amp; desktop) if your Start Menu or file windows are frozen. Safe — does not close your other open apps." />
                     </StackPanel>
 
-                    <Grid Grid.Row="3" ColumnSpacing="12">
+                    <Grid x:Name="CpuSplitGrid" Grid.Row="3">
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="3*" />
-                            <ColumnDefinition Width="2*" />
+                            <ColumnDefinition Width="3*" MinWidth="240" />
+                            <ColumnDefinition Width="10" />
+                            <ColumnDefinition Width="2*" MinWidth="200" />
                         </Grid.ColumnDefinitions>
-                        <ScrollViewer Grid.Column="0">
+                        <ScrollViewer Grid.Column="0" HorizontalScrollMode="Auto" HorizontalScrollBarVisibility="Auto">
                             <StackPanel x:Name="CpuProcessList" Spacing="4" />
                         </ScrollViewer>
-                        <Grid Grid.Column="1" RowSpacing="12">
+                        <Border x:Name="CpuSplitter" Grid.Column="1" Width="10" Background="Transparent"
+                                ToolTipService.ToolTip="Drag to resize sections • Double-click to reset">
+                            <Border Width="3" Height="44" CornerRadius="2" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                    Background="{ThemeResource CardStrokeColorDefaultBrush}" />
+                        </Border>
+                        <Grid Grid.Column="2" RowSpacing="12">
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="*" />
                                 <RowDefinition Height="*" />
@@ -380,10 +639,11 @@
                                 ToolTipService.ToolTip="What are Handles &amp; GDI/USER Objects? Internal Windows slots an app uses for open files, buttons, icons, and windows. Windows caps each app at 10,000 GDI/USER objects — hitting that cap freezes or breaks the UI.&#x0a;&#x0a;What this does: Force-closes the checked apps leaking them. Warning: Unsaved work will be lost." />
                     </StackPanel>
 
-                    <Grid Grid.Row="2" ColumnSpacing="16">
+                    <Grid x:Name="HandlesSplitGrid" Grid.Row="2">
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="3*" />
-                            <ColumnDefinition Width="2*" />
+                            <ColumnDefinition Width="3*" MinWidth="220" />
+                            <ColumnDefinition Width="10" />
+                            <ColumnDefinition Width="2*" MinWidth="180" />
                         </Grid.ColumnDefinitions>
 
                         <Border Grid.Column="0" CornerRadius="8" Padding="12"
@@ -395,13 +655,19 @@
                                     <RowDefinition Height="*" />
                                 </Grid.RowDefinitions>
                                 <TextBlock Text="Top Process Handle / GDI / USER Consumers" FontWeight="SemiBold" />
-                                <ScrollViewer Grid.Row="1">
+                                <ScrollViewer Grid.Row="1" HorizontalScrollMode="Auto" HorizontalScrollBarVisibility="Auto">
                                     <StackPanel x:Name="HandleProcessList" Spacing="4" />
                                 </ScrollViewer>
                             </Grid>
                         </Border>
 
-                        <Border Grid.Column="1" CornerRadius="8" Padding="12"
+                        <Border x:Name="HandlesSplitter" Grid.Column="1" Width="10" Background="Transparent"
+                                ToolTipService.ToolTip="Drag to resize sections • Double-click to reset">
+                            <Border Width="3" Height="44" CornerRadius="2" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                    Background="{ThemeResource CardStrokeColorDefaultBrush}" />
+                        </Border>
+
+                        <Border Grid.Column="2" CornerRadius="8" Padding="12"
                                 Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
                                 BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
                             <Grid RowSpacing="8">
@@ -410,7 +676,7 @@
                                     <RowDefinition Height="*" />
                                 </Grid.RowDefinitions>
                                 <TextBlock Text="Top Kernel Pool Tags (Driver Memory)" FontWeight="SemiBold" />
-                                <ScrollViewer Grid.Row="1">
+                                <ScrollViewer Grid.Row="1" HorizontalScrollMode="Auto" HorizontalScrollBarVisibility="Auto">
                                     <StackPanel x:Name="PoolTagsList" Spacing="4" />
                                 </ScrollViewer>
                             </Grid>
@@ -479,7 +745,7 @@
                                 ToolTipService.ToolTip="What this does: Force-closes the checked apps immediately to stop their disk activity.&#x0a;&#x0a;Warning: Any unsaved work will be lost." />
                     </StackPanel>
 
-                    <ScrollViewer Grid.Row="3">
+                    <ScrollViewer Grid.Row="3" HorizontalScrollMode="Auto" HorizontalScrollBarVisibility="Auto">
                         <StackPanel x:Name="StorageProcessList" Spacing="4" />
                     </ScrollViewer>
                 </Grid>
@@ -530,7 +796,7 @@
                                 ToolTipService.ToolTip="Force-close the checked apps to immediately free up their graphics card memory (VRAM). Warning: any unsaved work will be lost." />
                     </StackPanel>
 
-                    <ScrollViewer Grid.Row="3">
+                    <ScrollViewer Grid.Row="3" HorizontalScrollMode="Auto" HorizontalScrollBarVisibility="Auto">
                         <StackPanel x:Name="GpuProcessList" Spacing="4" />
                     </ScrollViewer>
                 </Grid>
@@ -573,7 +839,7 @@
                                 ToolTipService.ToolTip="What this does: Force-closes the checked apps immediately to stop their network connections.&#x0a;&#x0a;Warning: Any unsaved work will be lost." />
                     </StackPanel>
 
-                    <ScrollViewer Grid.Row="3">
+                    <ScrollViewer Grid.Row="3" HorizontalScrollMode="Auto" HorizontalScrollBarVisibility="Auto">
                         <StackPanel x:Name="NetworkProcessList" Spacing="4" />
                     </ScrollViewer>
                 </Grid>
@@ -616,11 +882,13 @@
                         </Border>
                     </Grid>
 
-                    <Grid Grid.Row="2" ColumnSpacing="12">
+                    <Grid x:Name="SecuritySplitGrid" Grid.Row="2">
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="2*" />
-                            <ColumnDefinition Width="2*" />
-                            <ColumnDefinition Width="1*" />
+                            <ColumnDefinition Width="2*" MinWidth="180" />
+                            <ColumnDefinition Width="10" />
+                            <ColumnDefinition Width="2*" MinWidth="160" />
+                            <ColumnDefinition Width="10" />
+                            <ColumnDefinition Width="1*" MinWidth="130" />
                         </Grid.ColumnDefinitions>
                         <Border Grid.Column="0" CornerRadius="8" Padding="12"
                                 Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
@@ -631,31 +899,22 @@
                                     <RowDefinition Height="Auto" />
                                     <RowDefinition Height="*" />
                                 </Grid.RowDefinitions>
-                                <TextBlock Text="High-Churn Folders (AV File-Open Storms &amp; Trigger App)" FontWeight="SemiBold" />
+                                <TextBlock Text="High-Churn Folders (AV File-Open Storms &amp; Trigger App)" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                                 <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="8">
                                     <Button Content="Throttle Trigger App (Safe)" Click="OnThrottleStormTriggerClick"
                                             ToolTipService.ToolTip="Why is Antivirus scanning System32 or a folder over and over? Usually another app is repeatedly opening files there, forcing AV to scan every open.&#x0a;&#x0a;What this does: Puts the triggering app(s) for the checked folders into Efficiency Mode (EcoQoS) so the file storm calms down. Safe &amp; reversible." />
                                     <Button Content="Exclude Folder (Caution)" Click="OnExcludeFolderClick"
                                             ToolTipService.ToolTip="Why do builds, game installs, or VMs run 3–5x slower? Antivirus minifilters pause every file open to scan it.&#x0a;&#x0a;What this does: Adds the checked trusted folders (like your code/build or game folder) to Windows Defender exclusions. Safe for trusted folders, reversible in Audit Log (requires Admin). Never excludes C:\Windows or Downloads." />
                                 </StackPanel>
-                                <ScrollViewer Grid.Row="2">
+                                <ScrollViewer Grid.Row="2" HorizontalScrollMode="Auto" HorizontalScrollBarVisibility="Auto">
                                     <StackPanel x:Name="HotFoldersList" Spacing="4" />
                                 </ScrollViewer>
                             </Grid>
                         </Border>
-                        <Border Grid.Column="1" CornerRadius="8" Padding="12"
-                                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
-                            <Grid RowSpacing="8">
-                                <Grid.RowDefinitions>
-                                    <RowDefinition Height="Auto" />
-                                    <RowDefinition Height="*" />
-                                </Grid.RowDefinitions>
-                                <TextBlock Text="Windows Event Log Critical &amp; Error Summary (24h)" FontWeight="SemiBold" />
-                                <ScrollViewer Grid.Row="1">
-                                    <StackPanel x:Name="EventLogList" Spacing="4" />
-                                </ScrollViewer>
-                            </Grid>
+                        <Border x:Name="SecuritySplitter1" Grid.Column="1" Width="10" Background="Transparent"
+                                ToolTipService.ToolTip="Drag to resize sections • Double-click to reset">
+                            <Border Width="3" Height="44" CornerRadius="2" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                    Background="{ThemeResource CardStrokeColorDefaultBrush}" />
                         </Border>
                         <Border Grid.Column="2" CornerRadius="8" Padding="12"
                                 Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
@@ -665,8 +924,27 @@
                                     <RowDefinition Height="Auto" />
                                     <RowDefinition Height="*" />
                                 </Grid.RowDefinitions>
-                                <TextBlock Text="Filesystem Minifilters" FontWeight="SemiBold" />
-                                <ScrollViewer Grid.Row="1">
+                                <TextBlock Text="Windows Event Log Critical &amp; Error Summary (24h)" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                <ScrollViewer Grid.Row="1" HorizontalScrollMode="Auto" HorizontalScrollBarVisibility="Auto">
+                                    <StackPanel x:Name="EventLogList" Spacing="4" />
+                                </ScrollViewer>
+                            </Grid>
+                        </Border>
+                        <Border x:Name="SecuritySplitter2" Grid.Column="3" Width="10" Background="Transparent"
+                                ToolTipService.ToolTip="Drag to resize sections • Double-click to reset">
+                            <Border Width="3" Height="44" CornerRadius="2" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                    Background="{ThemeResource CardStrokeColorDefaultBrush}" />
+                        </Border>
+                        <Border Grid.Column="4" CornerRadius="8" Padding="12"
+                                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                            <Grid RowSpacing="8">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="*" />
+                                </Grid.RowDefinitions>
+                                <TextBlock Text="Filesystem Minifilters" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                <ScrollViewer Grid.Row="1" HorizontalScrollMode="Auto" HorizontalScrollBarVisibility="Auto">
                                     <StackPanel x:Name="MinifiltersList" Spacing="4" />
                                 </ScrollViewer>
                             </Grid>
@@ -712,11 +990,13 @@
                         </StackPanel>
                     </Border>
 
-                    <Grid Grid.Row="3" ColumnSpacing="12">
+                    <Grid x:Name="StartupSplitGrid" Grid.Row="3">
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" MinWidth="180" />
+                            <ColumnDefinition Width="10" />
+                            <ColumnDefinition Width="*" MinWidth="180" />
+                            <ColumnDefinition Width="10" />
+                            <ColumnDefinition Width="*" MinWidth="180" />
                         </Grid.ColumnDefinitions>
 
                         <Border Grid.Column="0" CornerRadius="8" Padding="12"
@@ -735,13 +1015,19 @@
                                     <Button Content="Re-Enable Selected" Click="OnStartupEnableClick"
                                             ToolTipService.ToolTip="What this does: Restores the checked previously-disabled startup apps so they launch at login again." />
                                 </StackPanel>
-                                <ScrollViewer Grid.Row="2">
+                                <ScrollViewer Grid.Row="2" HorizontalScrollMode="Auto" HorizontalScrollBarVisibility="Auto">
                                     <StackPanel x:Name="StartupItemsList" Spacing="4" />
                                 </ScrollViewer>
                             </Grid>
                         </Border>
 
-                        <Border Grid.Column="1" CornerRadius="8" Padding="12"
+                        <Border x:Name="StartupSplitter1" Grid.Column="1" Width="10" Background="Transparent"
+                                ToolTipService.ToolTip="Drag to resize sections • Double-click to reset">
+                            <Border Width="3" Height="44" CornerRadius="2" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                    Background="{ThemeResource CardStrokeColorDefaultBrush}" />
+                        </Border>
+
+                        <Border Grid.Column="2" CornerRadius="8" Padding="12"
                                 Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
                                 BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
                             <Grid RowSpacing="8">
@@ -757,13 +1043,19 @@
                                     <Button Content="Restore Auto Start" Click="OnServiceAutoClick"
                                             ToolTipService.ToolTip="What this does: Switches the checked services back to Automatic startup on boot (requires Admin)." />
                                 </StackPanel>
-                                <ScrollViewer Grid.Row="2">
+                                <ScrollViewer Grid.Row="2" HorizontalScrollMode="Auto" HorizontalScrollBarVisibility="Auto">
                                     <StackPanel x:Name="ServicesList" Spacing="4" />
                                 </ScrollViewer>
                             </Grid>
                         </Border>
 
-                        <Border Grid.Column="2" CornerRadius="8" Padding="12"
+                        <Border x:Name="StartupSplitter2" Grid.Column="3" Width="10" Background="Transparent"
+                                ToolTipService.ToolTip="Drag to resize sections • Double-click to reset">
+                            <Border Width="3" Height="44" CornerRadius="2" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                    Background="{ThemeResource CardStrokeColorDefaultBrush}" />
+                        </Border>
+
+                        <Border Grid.Column="4" CornerRadius="8" Padding="12"
                                 Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
                                 BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
                             <Grid RowSpacing="8">
@@ -779,7 +1071,7 @@
                                     <Button Content="Re-Enable" Click="OnTaskEnableClick"
                                             ToolTipService.ToolTip="What this does: Re-enables the checked scheduled tasks." />
                                 </StackPanel>
-                                <ScrollViewer Grid.Row="2">
+                                <ScrollViewer Grid.Row="2" HorizontalScrollMode="Auto" HorizontalScrollBarVisibility="Auto">
                                     <StackPanel x:Name="ScheduledTasksList" Spacing="4" />
                                 </ScrollViewer>
                             </Grid>
@@ -1125,7 +1417,306 @@
                     </StackPanel>
                 </ScrollViewer>
 
-                <!-- ==================== 12. AUDIT & UNDO LOG PANEL ==================== -->
+                <!-- ==================== 12. CLEAR BLOATWARE PANEL ==================== -->
+                <Grid x:Name="DebloatPanel" Grid.Row="1" Visibility="Collapsed" RowSpacing="14">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <!-- Header & 3-Step Progressive Bar -->
+                    <StackPanel Grid.Row="0" Spacing="10">
+                        <Grid ColumnSpacing="14">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" Spacing="2">
+                                <TextBlock Text="Clear Bloatware" FontSize="22" FontWeight="SemiBold" />
+                                <TextBlock Text="Clean pre-installed apps, telemetry, ads, and AI clutter using native Windows APIs — zero scripts, automatic snapshot undo."
+                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Top">
+                                <Button x:Name="DebloatRescanBtn" Content="Rescan PC" Click="OnDebloatRescanClick" />
+                                <Button x:Name="DebloatSnapshotsBtn" Content="Snapshots &amp; Undo" Click="OnDebloatOpenSnapshotsClick" />
+                            </StackPanel>
+                        </Grid>
+
+                        <!-- Clean 3-Step Indicator Pills -->
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Border x:Name="DebloatStep1Pill" CornerRadius="14" Padding="12,5"
+                                    Background="{ThemeResource AccentFillColorDefaultBrush}">
+                                <TextBlock x:Name="DebloatStep1PillText" Text="1. Choose Level" FontSize="12" FontWeight="SemiBold" Foreground="White" />
+                            </Border>
+                            <TextBlock Text="→" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                            <Border x:Name="DebloatStep2Pill" CornerRadius="14" Padding="12,5"
+                                    Background="{ThemeResource LayerFillColorDefaultBrush}">
+                                <TextBlock x:Name="DebloatStep2PillText" Text="2. Customize Sections" FontSize="12" FontWeight="SemiBold" />
+                            </Border>
+                            <TextBlock Text="→" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                            <Border x:Name="DebloatStep3Pill" CornerRadius="14" Padding="12,5"
+                                    Background="{ThemeResource LayerFillColorDefaultBrush}">
+                                <TextBlock x:Name="DebloatStep3PillText" Text="3. Review &amp; Apply" FontSize="12" FontWeight="SemiBold" />
+                            </Border>
+                        </StackPanel>
+                    </StackPanel>
+
+                    <!-- STEP 1: Scan Hero + 3 Clean Fluent Preset Cards -->
+                    <ScrollViewer x:Name="DebloatStep1View" Grid.Row="1" Visibility="Visible">
+                        <StackPanel Spacing="16" Padding="0,0,6,0">
+                            <!-- Scan Summary Card -->
+                            <Border CornerRadius="8" Padding="16"
+                                    Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                                <Grid ColumnSpacing="14">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <ProgressRing x:Name="DebloatScanRing" Width="26" Height="26" IsActive="False" VerticalAlignment="Center" />
+                                    <StackPanel Grid.Column="1" Spacing="4">
+                                        <TextBlock x:Name="DebloatScanHeadline" Text="Scanning your PC for bloatware and active tracking..."
+                                                   FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                        <TextBlock x:Name="DebloatScanSubtext" Text="Checking installed packages, telemetry policies, AI settings, and OEM apps."
+                                                   FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
+
+                            <!-- 3 Preset Cards -->
+                            <Grid ColumnSpacing="12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+
+                                <!-- Card 1: Recommended Clean -->
+                                <Border x:Name="PresetRecommendedCard" Grid.Column="0" CornerRadius="8" Padding="18"
+                                        Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                                        BorderBrush="{ThemeResource AccentFillColorDefaultBrush}" BorderThickness="2"
+                                        PointerPressed="OnPresetRecommendedPressed">
+                                    <StackPanel Spacing="10">
+                                        <Grid>
+                                            <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                                <FontIcon Glyph="&#xE73E;" FontSize="18" />
+                                                <TextBlock Text="Recommended Clean" FontSize="16" FontWeight="SemiBold" />
+                                            </StackPanel>
+                                            <Border HorizontalAlignment="Right" CornerRadius="10" Padding="8,2"
+                                                    Background="{ThemeResource SystemFillColorSuccessBackgroundBrush}">
+                                                <TextBlock Text="Safest" FontSize="11" FontWeight="SemiBold" />
+                                            </Border>
+                                        </Grid>
+                                        <TextBlock Text="Removes safe pre-installed bloat apps and turns off telemetry, ads, Bing search, Copilot/Recall, and Widgets."
+                                                   FontSize="13" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                        <TextBlock x:Name="PresetRecommendedStats" Text="Calculating..." FontSize="12" FontWeight="SemiBold" />
+                                    </StackPanel>
+                                </Border>
+
+                                <!-- Card 2: Privacy & AI-Free -->
+                                <Border x:Name="PresetPrivacyCard" Grid.Column="1" CornerRadius="8" Padding="18"
+                                        Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1"
+                                        PointerPressed="OnPresetPrivacyPressed">
+                                    <StackPanel Spacing="10">
+                                        <Grid>
+                                            <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                                <FontIcon Glyph="&#xE72E;" FontSize="18" />
+                                                <TextBlock Text="Privacy &amp; AI-Free" FontSize="16" FontWeight="SemiBold" />
+                                            </StackPanel>
+                                            <Border HorizontalAlignment="Right" CornerRadius="10" Padding="8,2"
+                                                    Background="{ThemeResource SystemFillColorAttentionBackgroundBrush}">
+                                                <TextBlock Text="Deep Clean" FontSize="11" FontWeight="SemiBold" />
+                                            </Border>
+                                        </Grid>
+                                        <TextBlock Text="Everything in Recommended plus Edge, Chrome, Paint &amp; Notepad AI, location policies, update P2P, and Game Bar."
+                                                   FontSize="13" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                        <TextBlock x:Name="PresetPrivacyStats" Text="Calculating..." FontSize="12" FontWeight="SemiBold" />
+                                    </StackPanel>
+                                </Border>
+
+                                <!-- Card 3: Custom Setup -->
+                                <Border x:Name="PresetCustomCard" Grid.Column="2" CornerRadius="8" Padding="18"
+                                        Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1"
+                                        PointerPressed="OnPresetCustomPressed">
+                                    <StackPanel Spacing="10">
+                                        <Grid>
+                                            <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                                <FontIcon Glyph="&#xE9E9;" FontSize="18" />
+                                                <TextBlock Text="Custom Setup" FontSize="16" FontWeight="SemiBold" />
+                                            </StackPanel>
+                                            <Border HorizontalAlignment="Right" CornerRadius="10" Padding="8,2"
+                                                    Background="{ThemeResource LayerFillColorDefaultBrush}">
+                                                <TextBlock Text="6 Sections" FontSize="11" FontWeight="SemiBold" />
+                                            </Border>
+                                        </Grid>
+                                        <TextBlock Text="Walk through 6 focused sections — Bloat Apps, Privacy, AI, Start &amp; Taskbar, Explorer, and System — at your own pace."
+                                                   FontSize="13" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                        <TextBlock Text="Full control with progressive disclosure" FontSize="12" FontWeight="SemiBold" />
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
+
+                            <!-- Safety Assurance Strip -->
+                            <Border CornerRadius="8" Padding="14"
+                                    Background="{ThemeResource LayerFillColorDefaultBrush}"
+                                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                                <Grid ColumnSpacing="10">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <FontIcon Grid.Column="0" Glyph="&#xE83D;" FontSize="16" VerticalAlignment="Center" />
+                                    <TextBlock Grid.Column="1" Text="Safe by design: Argus records the exact value of every registry key before changing it, so you can undo any cleanup in one click from Snapshots &amp; Undo."
+                                               FontSize="12" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
+                                </Grid>
+                            </Border>
+                        </StackPanel>
+                    </ScrollViewer>
+
+                    <!-- STEP 2: 6-Pillar Sectioned Customizer -->
+                    <Grid x:Name="DebloatStep2View" Grid.Row="1" Visibility="Collapsed">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="220" MinWidth="150" MaxWidth="360" />
+                            <ColumnDefinition Width="12" />
+                            <ColumnDefinition Width="*" MinWidth="300" />
+                        </Grid.ColumnDefinitions>
+
+                        <!-- Left 6-Pillar Rail -->
+                        <Border Grid.Column="0" CornerRadius="8" Padding="8"
+                                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                            <StackPanel x:Name="DebloatPillarRail" Spacing="4" />
+                        </Border>
+
+                        <Border x:Name="DebloatRailSplitter" Grid.Column="1" Width="12" Background="Transparent"
+                                ToolTipService.ToolTip="Drag to resize sidebar • Double-click to reset">
+                            <Border Width="3" Height="44" CornerRadius="2" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                    Background="{ThemeResource CardStrokeColorDefaultBrush}" />
+                        </Border>
+
+                        <!-- Right Focused Section Content -->
+                        <Grid Grid.Column="2" RowSpacing="10">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                            </Grid.RowDefinitions>
+
+                            <StackPanel Grid.Row="0" Spacing="4">
+                                <TextBlock x:Name="DebloatPillarHeader" Text="Bloat Apps" FontSize="18" FontWeight="SemiBold" />
+                                <TextBlock x:Name="DebloatPillarSubheader" Text="" FontSize="12"
+                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                                <!-- Apps Filter Bar (only visible on Bloat Apps pillar) -->
+                                <StackPanel x:Name="DebloatAppsFilterBar" Orientation="Horizontal" Spacing="10" Margin="0,6,0,0" Visibility="Collapsed">
+                                    <TextBox x:Name="DebloatAppsSearchBox" PlaceholderText="Filter apps..." Width="240" TextChanged="OnDebloatAppsSearchChanged" />
+                                    <CheckBox x:Name="DebloatShowNotInstalledCb" Content="Show apps not installed" Click="OnDebloatShowNotInstalledClick" />
+                                </StackPanel>
+                            </StackPanel>
+
+                            <ScrollViewer Grid.Row="1">
+                                <StackPanel x:Name="DebloatPillarContent" Spacing="8" Padding="0,0,8,12" />
+                            </ScrollViewer>
+                        </Grid>
+                    </Grid>
+
+                    <!-- STEP 3: Review -> Live Progress -> Done -->
+                    <ScrollViewer x:Name="DebloatStep3View" Grid.Row="1" Visibility="Collapsed">
+                        <StackPanel Spacing="14" Padding="0,0,6,0">
+                            <!-- 3A: Review Summary -->
+                            <StackPanel x:Name="DebloatReviewBox" Spacing="12" Visibility="Visible">
+                                <Border CornerRadius="8" Padding="18"
+                                        Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                                    <StackPanel Spacing="10">
+                                        <TextBlock Text="Ready to Apply" FontSize="18" FontWeight="SemiBold" />
+                                        <TextBlock x:Name="DebloatReviewSummaryText" Text="" FontSize="13" TextWrapping="Wrap"
+                                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                        <StackPanel x:Name="DebloatReviewItemsList" Spacing="4" Margin="0,4,0,0" />
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+
+                            <!-- 3B: Live Progress -->
+                            <Border x:Name="DebloatProgressBox" CornerRadius="8" Padding="20" Visibility="Collapsed"
+                                    Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                                <StackPanel Spacing="12">
+                                    <Grid>
+                                        <TextBlock x:Name="DebloatProgressTitle" Text="Applying changes..." FontSize="17" FontWeight="SemiBold" />
+                                        <Button x:Name="DebloatCancelBtn" Content="Cancel" HorizontalAlignment="Right" Click="OnDebloatCancelClick" />
+                                    </Grid>
+                                    <ProgressBar x:Name="DebloatProgressBar" Maximum="100" Value="0" />
+                                    <TextBlock x:Name="DebloatProgressDetail" Text="" FontSize="12"
+                                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                    <Expander Header="Live Activity Log" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+                                        <TextBlock x:Name="DebloatLiveLogText" FontFamily="Consolas" FontSize="11" TextWrapping="Wrap" />
+                                    </Expander>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- 3C: Completion Summary -->
+                            <Border x:Name="DebloatDoneBox" CornerRadius="8" Padding="20" Visibility="Collapsed"
+                                    Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                                <StackPanel Spacing="12">
+                                    <TextBlock x:Name="DebloatDoneTitle" Text="Cleanup Complete" FontSize="18" FontWeight="SemiBold" />
+                                    <TextBlock x:Name="DebloatDoneSummary" Text="" FontSize="13" TextWrapping="Wrap"
+                                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                    <StackPanel Orientation="Horizontal" Spacing="10">
+                                        <Button x:Name="DebloatRestartExplorerBtn" Content="Restart File Explorer" Style="{ThemeResource AccentButtonStyle}"
+                                                Click="OnDebloatRestartExplorerClick" Visibility="Collapsed" />
+                                        <Button Content="Snapshots &amp; Undo" Click="OnDebloatOpenSnapshotsClick" />
+                                        <Button Content="Done / Rescan" Click="OnDebloatFinishClick" />
+                                    </StackPanel>
+                                    <Expander Header="Detailed Execution Log" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+                                        <TextBlock x:Name="DebloatDoneLogText" FontFamily="Consolas" FontSize="11" TextWrapping="Wrap" />
+                                    </Expander>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </ScrollViewer>
+
+                    <!-- SNAPSHOTS & UNDO VIEW -->
+                    <ScrollViewer x:Name="DebloatSnapshotsView" Grid.Row="1" Visibility="Collapsed">
+                        <StackPanel Spacing="12" Padding="0,0,6,0">
+                            <Grid>
+                                <StackPanel Spacing="2">
+                                    <TextBlock Text="Saved Registry Snapshots" FontSize="18" FontWeight="SemiBold" />
+                                    <TextBlock Text="Every cleanup automatically saves exact pre-change registry values here. Click Restore to roll back cleanly."
+                                               FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                </StackPanel>
+                                <Button Content="Back" HorizontalAlignment="Right" VerticalAlignment="Center" Click="OnDebloatCloseSnapshotsClick" />
+                            </Grid>
+                            <StackPanel x:Name="DebloatSnapshotsList" Spacing="8" />
+                        </StackPanel>
+                    </ScrollViewer>
+
+                    <!-- Sticky Bottom Action Bar -->
+                    <Border x:Name="DebloatFooterBar" Grid.Row="2" CornerRadius="8" Padding="14,10"
+                            Background="{ThemeResource LayerFillColorDefaultBrush}"
+                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                        <Grid ColumnSpacing="12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
+                                <CheckBox x:Name="DebloatRestorePointCb" Content="Create System Restore Point first" IsChecked="True" />
+                                <TextBlock x:Name="DebloatSelectionSummary" Text="Selected: 0 changes" FontSize="11" FontWeight="SemiBold"
+                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" Margin="28,-4,0,0" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                <Button x:Name="DebloatBackBtn" Content="Back" Click="OnDebloatBackClick" Visibility="Collapsed" />
+                                <Button x:Name="DebloatCustomizeBtn" Content="Customize Sections" Click="OnDebloatCustomizeClick" />
+                                <Button x:Name="DebloatPrimaryBtn" Content="Review &amp; Clean" Style="{ThemeResource AccentButtonStyle}" Click="OnDebloatPrimaryClick" />
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+                </Grid>
+
+                <!-- ==================== 13. AUDIT & UNDO LOG PANEL ==================== -->
                 <Grid x:Name="AuditPanel" Grid.Row="1" Visibility="Collapsed" RowSpacing="12">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />

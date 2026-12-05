@@ -1,4 +1,7 @@
+#include "syspulse/auto_optimizer.hpp"
 #include "syspulse/cpu_topology.hpp"
+#include "syspulse/debloat_catalog.hpp"
+#include "syspulse/debloat_engine.hpp"
 #include "syspulse/ipc_ringbuffer.hpp"
 #include "syspulse/nt_collector.hpp"
 #include "syspulse/remediation.hpp"
@@ -6,6 +9,7 @@
 #include <algorithm>
 #include <cassert>
 #include <cmath>
+#include <filesystem>
 #include <iomanip>
 #include <iostream>
 #include <thread>
@@ -184,6 +188,84 @@ int main() {
     const auto blocked = engine.ApplyFix(FixActionType::KillProcess, 4, L"System");
     assert(!blocked.success);
     std::wcout << L"Guardrail  : PASS (" << blocked.message << L")\n";
+
+    // 8. Clear Bloatware Engine Verification (Catalog + Scan + Registry Snapshot Roundtrip)
+    std::cout << "--- Clear Bloatware Engine Verification ---\n";
+    const auto& tweakCatalog = GetDebloatTweakCatalog();
+    const auto& appCatalog = GetDebloatAppCatalog();
+    std::cout << "DebloatCat : " << tweakCatalog.size() << " tweaks, " << appCatalog.size() << " apps\n";
+    assert(tweakCatalog.size() >= 90);
+    assert(appCatalog.size() >= 160);
+    for (const auto& t : tweakCatalog) {
+        if (t.kind == TweakKind::RegistryOnly) {
+            assert(!t.applyOps.empty());
+        }
+    }
+    assert(FindDebloatTweak(L"DisableTelemetry") != nullptr);
+    assert(FindDebloatTweak(L"DisableDeliveryOptimization") != nullptr);
+    assert(FindDebloatApp(L"Clipchamp.Clipchamp") != nullptr);
+
+    const uint32_t winBuild = DebloatEngine::GetWindowsBuildNumber();
+    assert(winBuild >= 10240);
+    const auto debloatScan = DebloatEngine::ScanSystem();
+    assert(debloatScan.tweakStates.size() == tweakCatalog.size());
+    assert(debloatScan.appStates.size() == appCatalog.size());
+    const auto recPlan = DebloatEngine::BuildPresetPlan(DebloatPreset::Recommended, debloatScan, false);
+    std::wcout << L"DebloatScan: Build=" << winBuild
+               << L" | OEM=" << (debloatScan.oemManufacturer.empty() ? L"(none)" : debloatScan.oemManufacturer)
+               << L" | SafeBloat=" << debloatScan.installedSafeBloatCount
+               << L" | RecDelta=" << recPlan.tweakIdsToApply.size() << L" tweaks, "
+               << recPlan.appIdsToRemove.size() << L" apps\n";
+
+    // Isolated HKCU registry apply + snapshot save/load + exact rollback test
+    const std::wstring testSubKey = L"Software\\SysPulse_UnitTest_Debloat";
+    std::vector<RegOp> testOps = {
+        { RegHive::HKCU, testSubKey, L"TestDword", RegOpKind::SetDword, 42u, L"", {} },
+        { RegHive::HKCU, testSubKey, L"TestStr", RegOpKind::SetString, 0u, L"ArgusClean", {} },
+        { RegHive::HKCU, testSubKey, L"TestBin", RegOpKind::SetBinary, 0u, L"", { 0xDE, 0xAD, 0xBE, 0xEF } },
+    };
+    std::vector<RegBackupEntry> beforeSnap;
+    assert(DebloatEngine::CaptureRegBackups(testOps, beforeSnap));
+    std::wstring regErr;
+    assert(DebloatEngine::ApplyRegOps(testOps, regErr));
+    assert(DebloatEngine::TestRegOpsApplied(testOps));
+
+    const auto tmpSnapPath = (std::filesystem::temp_directory_path() / L"argus_debloat_unit_test.dat").wstring();
+    assert(DebloatEngine::SaveSnapshotFile(tmpSnapPath, L"Unit Test Snapshot", beforeSnap));
+    std::wstring loadedSummary;
+    std::vector<RegBackupEntry> loadedBackups;
+    assert(DebloatEngine::LoadSnapshotFile(tmpSnapPath, loadedSummary, loadedBackups));
+    assert(loadedSummary == L"Unit Test Snapshot");
+    assert(loadedBackups.size() == beforeSnap.size());
+    assert(DebloatEngine::RestoreRegBackups(loadedBackups, regErr));
+    assert(!DebloatEngine::TestRegOpsApplied(testOps));
+    std::error_code ec;
+    std::filesystem::remove(tmpSnapPath, ec);
+    std::cout << "DebloatSnap: PASS (exact apply + snapshot save/load + rollback)\n";
+
+    // 9. Auto Optimize Engine Verification (Protected Essential Apps + 5-Level Planner)
+    std::cout << "--- Auto Optimize Engine Verification ---\n";
+    assert(AutoOptimizerEngine::IsProtectedEssentialApp(L"Microsoft.Edge"));
+    assert(AutoOptimizerEngine::IsProtectedEssentialApp(L"Google.Chrome"));
+    assert(AutoOptimizerEngine::IsProtectedEssentialApp(L"Microsoft.Paint"));
+    assert(AutoOptimizerEngine::IsProtectedEssentialApp(L"Microsoft.MSPaint"));
+    assert(AutoOptimizerEngine::IsProtectedEssentialApp(L"Microsoft.WindowsNotepad"));
+    assert(AutoOptimizerEngine::IsProtectedEssentialApp(L"Microsoft.WindowsStore"));
+    assert(!AutoOptimizerEngine::IsProtectedEssentialApp(L"Clipchamp.Clipchamp"));
+
+    const auto optScan = AutoOptimizerEngine::ScanAll(snap, debloatScan);
+    assert(optScan.healthScore >= 18 && optScan.healthScore <= 100);
+    for (const auto& item : optScan.items) {
+        if (item.actionKind == OptimizeActionKind::RemoveBloatApp) {
+            assert(!AutoOptimizerEngine::IsProtectedEssentialApp(item.targetKey));
+        }
+    }
+    const auto lvl1 = AutoOptimizerEngine::SummarizeLevel(optScan, OptimizeLevel::VerySoft);
+    const auto lvl3 = AutoOptimizerEngine::SummarizeLevel(optScan, OptimizeLevel::Balanced);
+    const auto lvl5 = AutoOptimizerEngine::SummarizeLevel(optScan, OptimizeLevel::VeryAggressive);
+    assert(lvl1.totalItems <= lvl3.totalItems && lvl3.totalItems <= lvl5.totalItems);
+    std::cout << "AutoOptScan: Score=" << optScan.healthScore << "/100 | L1=" << lvl1.totalItems
+              << " L3=" << lvl3.totalItems << " L5=" << lvl5.totalItems << " items (Protected apps guardrail PASS)\n";
 
     std::cout << "=== ALL CORE TESTS PASSED ===\n";
     return 0;
