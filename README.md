@@ -79,6 +79,8 @@ Task Manager shows *what* is using CPU or RAM, but rarely explains **why** your 
 
 ## Key Capabilities
 
+> **Want to see every single feature in detail?** Read the **[Complete End-User Feature List (`FEATURES.md`)](FEATURES.md)** covering all 14 sections, every 1-click fix, all 5 Auto Optimize levels, and all 97 native bloatware/privacy/AI tweaks.
+
 - **Auto Optimize (Whole-PC Health Score & 2-Mode Optimizer)**
   - Scans every Argus subsystem at once (temp junk, display Hz caps, CPU boost caps, NTFS 8.3, stale drives, safe startup/tasks/services, AV file-storms, bloatware, and privacy/AI settings) and computes a **0–100 PC Health & Speed Score**.
   - **Autonomous Mode**: One-click 5-level intensity slider (**Very Soft → Soft → Balanced → Aggressive → Very Aggressive**) with live impact preview, **Customize This Plan** handoff, and automatic Restore Point + Undo Snapshot.
